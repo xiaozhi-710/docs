@@ -1,0 +1,35 @@
+id: github-public-repo-access
+name: Who can reach Autopilot from GitHub
+scope: global
+audience: both
+description: Explains which GitHub activity (pull request comments, issues, releases) reaches Autopilot and why some is ignored on public repositories, where only people with access to the repository count. Use it when someone asks why Autopilot did not respond to a comment, did not act on an issue or release, or whether their repository is public.
+related: responding-to-pr-comments, update-docs-from-github-issues
+
+----------------------------------------------------------------
+
+## Who can reach Autopilot from GitHub
+
+Anyone can open an issue or comment on a public repository, so Autopilot only listens to GitHub activity from people with access to the repository.
+
+### What reaches Autopilot
+
+- **Pull request comments**: only on open pull requests Autopilot opened, only from people with write access to the repository (or a member, owner or collaborator association), never from bots, and never while Autopilot is paused (those comments are dropped, not held). This applies to private repositories too. Queued comments (not review submissions) get a temporary 👀 reaction that is removed once the reply is done, so a missing 👀 does not prove a comment was ignored.
+- **Issues**: opened, closed as completed, reopened or labeled, only when a GitHub issue trigger watches that repository and action.
+- **Releases**: published releases, only when a GitHub release trigger watches that repository. Publishing a release already needs write access.
+
+### The public repository rule
+
+On a **public** GitHub repository, an issue event is ignored unless the GitHub user who caused it (the person who opened, labeled, closed or reopened it) has triage access or higher to the repository, or opened it as a member, owner or collaborator of the GitHub organization. Private repositories skip this check. Nobody needs to link or connect anything in Mintlify.
+
+The check is on who did it, not who wrote the original issue: a maintainer labeling an outsider's issue is enough.
+
+### Debugging "Autopilot ignored my comment / issue / release"
+
+1. Call `check_repo_visibility` (`call_internal_tool`) for the repository. If it is private, the public repository rule is not the cause.
+2. If it is public and the issue came from someone outside the team, that is expected. A teammate with triage access can label the issue (with a label a trigger watches) to hand it to Autopilot.
+3. Otherwise check the other conditions above: for comments, that the pull request is open and Autopilot's, that the commenter has write access, and that Autopilot is not paused (`get_agent`); for issues and releases, that a matching trigger exists (`list_triggers`) and the event shows up in `list_trigger_events`.
+4. Access changes only affect activity after they happen. Ask them to comment again, or re-apply the label.
+
+### How to explain it
+
+Say it plainly: the repository is public, so Autopilot only acts on GitHub activity from people with access to the repository, and a teammate can label an outside issue to pass it on. Never name internal tools, triggers or logs.

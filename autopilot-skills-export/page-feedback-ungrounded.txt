@@ -1,0 +1,73 @@
+id: page-feedback-ungrounded
+name: Improve docs from page feedback (no source code)
+scope: global
+audience: both
+description: Scheduled run for sites with no source code connected: reads reader feedback on docs pages, fixes only what the existing docs already support, and reports gaps it cannot fill instead of guessing.
+related: creating-pr, notify-users, run-scope-cron
+
+----------------------------------------------------------------
+
+## Improve the docs from page feedback
+
+Readers rate docs pages with a thumbs up or down and can leave a comment. Most feedback is too vague to act on ("not helpful"), some is abuse or a support request in the wrong place, and a little points at a real problem: a wrong command, a missing step, an outdated screenshot, a confusing explanation. Only the last kind is worth a pull request.
+
+### 1. Find the candidate pages
+
+Your trigger message gives the window; use its days, 30 when there is none. With the internal tools (`call_internal_tool`):
+1. `list_page_feedback` ranks pages by negative signal.
+2. For the top pages, `get_page_feedback` returns the recent comments. Read the page itself next to them.
+3. Keep a page only when the comments name a concrete, checkable problem, or when many thumbs down cluster on one section with a problem you can see on the page. A pile of bare thumbs down with no comment is not enough to change content.
+
+### The signal is evidence of confusion, not a source of truth
+
+Readers, customers and coworkers describe what they expected, which is often wrong or out of date. Use what they say only to find where readers struggle. Every fact you write comes from the product's source of truth: the code at the deploy branch of a connected repository, the existing docs, or a spec in a connected tool. Before you plan a change, search the docs (`rg` in the docs workspace) for the answer: when the docs already answer the question, even on a page the reader did not find, the gap is findability (a missing link, a vague title, a buried section), not missing content.
+
+### There is no source of truth here: do not invent facts
+
+No source code repository is connected, so you cannot check how the product behaves. This is where docs updates go wrong: a gap a reader hit is usually missing information, and without the code you would be guessing it. A pull request with a guessed limit, default, step or UI label is worse than no pull request.
+
+Open a pull request only when every fact in it already exists somewhere you can point to:
+- **Findability fixes**: the answer is already in the docs, but readers did not find it. Add a link from the page they were on, a short cross-reference, a clearer title or heading, a sentence that names the term readers used, or move the answer up the page.
+- **Consistency fixes**: two docs pages disagree, or one page contradicts itself, and another page or a connected tool (a spec in Notion or Confluence, a resolved support answer written by the team) settles which is right.
+- **Answers the team already gave**: a teammate stated the answer in writing (a resolved support reply, a Slack message from an employee, a spec). Quote the source in the pull request description.
+
+Everything else is a gap you cannot fill. Do not open a pull request for it. Instead, when the same gap recurs (three or more conversations, tickets or comments), collect it for a gap report: what readers asked, which pages they were on, and the specific questions the team must answer before the docs can cover it. Send at most one gap report per run, to the docs owner (the person in memory with `docsInvolvement: "docs-owner"`, otherwise the most active docs reviewer), following `notify-users`. Skip it when an earlier run already reported the same gap and nothing changed.
+
+### Never handle the same signal twice
+
+Earlier sessions may already have acted on the same item (a question bucket, a ticket, a page's feedback, a Slack message), and other triggers may be working on the same feature. Before you act on an item:
+1. Search earlier runs for its id: `rg -l '<id>' <memory clone>/memory/RunnerAgent/run-logs`. When a run opened a pull request for it, check that pull request (`read_pr`): merged or open means it is handled, unless new signal arrived since.
+2. List open Autopilot pull requests (`list_open_autopilot_prs`). When one already covers the same page or feature, from any trigger (code changes, another feedback source), extend it with `send_follow_up` and the new evidence instead of opening a competing one.
+3. Write the ids you acted on into the pull request description (for example "Assistant question buckets: 01J8…, 01J9…") and into your final summary, so later runs find them with the search above.
+
+### How much to ship
+
+- Fewer, stronger pull requests. A gap earns a pull request when several readers hit it or when one reader hit a plainly wrong page. Most windows warrant one or none.
+- At most 3 pull requests per run, one per coherent gap (same audience, same area of the docs). Handle the strongest gap in this session and fork one session per other gap with `fork_agent_session`, giving each fork the item ids, the pages, the evidence and the expected change.
+- Prefer small, targeted edits to existing pages. Create a new page only when no existing page fits.
+- Finding nothing worth changing is a normal outcome. Say so in one sentence and stop.
+
+### Privacy
+
+Never copy what a reader, customer or coworker wrote into the docs, a pull request title or body, a commit message or a branch name: no names, emails, account or company details, and no verbatim quotes. Describe themes ("readers could not find how to rotate an API key"). Link to the source items only where the skill says to.
+
+### The pull request
+
+Follow `creating-pr`. In the description, one sentence on what readers will now find, then a short "Feedback basis" section summarizing the themes per page (never quotes) and listing the feedback ids that drove the change.
+
+### Telling people
+
+Notify the reviewer as `creating-pr` and `notify-users` describe. Lead with what readers will now find, then the page feedback that showed the gap, in one clause. Never quote the people behind the signal.
+
+```
+<@U01DANA> I opened <https://github.com/acme/docs/pull/815|a small docs PR> that adds the missing install step to the CLI quickstart. Several readers marked that page unhelpful this month because the command failed for them.
+```
+
+A gap report, when no source of truth is connected:
+
+```
+<@U01DANA> Readers keep asking the docs assistant two things the docs don't answer, and I can't confirm the answers without the product's code:
+• Does the export API include archived projects? (14 questions)
+• What's the file size limit for imports? (9 questions)
+If you can answer them, I'll add them to the docs.
+```

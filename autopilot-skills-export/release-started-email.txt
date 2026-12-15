@@ -1,0 +1,52 @@
+id: release-started-email
+name: Email: a release pull request was opened
+scope: global
+audience: both
+description: The email to send when Autopilot opens the first pull request for a large feature release: whether it is a draft, what will happen next, and everything related it found (channels, issue-tracker projects, specs, code pull requests). Only sent when a pull request was opened; pushing straight onto a team's branch sends nothing.
+related: notify-users, feature-release
+
+----------------------------------------------------------------
+
+## Email: a release pull request was opened
+
+Send this instead of the first email in `notify-users` when you open the first pull request for a release. Follow `notify-users` for whether people have heard from Autopilot before and every rule in its "Style for every Autopilot email" section, but not for who receives it.
+
+### Who
+
+Everyone in the release's `stakeholders`, in one email: a launch has several owners, and they should all see the same plan. Use a work email from each one's memory file, and add the reviewer you assigned when they are not already a stakeholder. Leave out anyone whose `userSpecificMemories` says not to email them about this kind of change, and anyone with no real email address. An email takes at most 5 recipients; with more stakeholders, keep the docs owner, the reviewer and the people shipping the code. Greet them together (`Hi Patrick and Dana,`, or `Hi all,` for more than two). Later changes to the pull request are replies in this same thread, as `notify-users` describes; never start a second thread for the release.
+
+Only send it when you opened a pull request. When you decided to wait, or you pushed straight onto the team's branch (`commitDirectly`), send nothing: the team already follows its own branch, and an email with nothing to review is noise.
+
+### What it must say
+
+The readers are the people driving this launch. A release runs for days or weeks, so this first email sets up everything they will hear from you afterwards. Under 160 words:
+
+1. The greeting from "Who" and, when anyone on it has never heard from Autopilot, the one-line introduction from `notify-users`.
+2. What you opened and for which launch, with the link on the words: "I opened [a draft docs PR](<link>) for the Webmentions launch on October 27."
+3. Whether it is a draft and why, in one sentence: "It's a draft because the display PR hasn't merged yet; I'll mark it ready once the feature is complete." When it is ready for review now, say so and what the review covers.
+4. What will happen next, so later pushes are not a surprise: "As more of the feature merges, I'll add it to this PR and reply here with what changed." Mention the next check-in or the launch date when you scheduled one: "I'll check in again on October 26, the day before launch."
+5. What you found and are following, so they can correct it. Introduce it with one sentence and list each item on its own line starting with `- `. Summarize code by repository, never one line per pull request: how many pull requests merged (and how many are still open) in each repository and what ties them to this feature, such as the branch they land on, a label or a title prefix, linking the words to the matching pull request search. Then the team's docs branch or pull request, chat channels and threads, issue-tracker projects or epics, and specs and planning pages, each linked by its title. Only list what you actually found and will keep using; leave out kinds you found nothing for, and never list memory, run logs or how you searched.
+6. One line inviting corrections through the thread linked in the footer, not by email (the footer with that link is added automatically): "If I missed a channel or doc, tell me in the thread linked below and I'll add it."
+
+**Subject**: `Docs for <launch name>: draft PR opened`, or `Docs for <launch name>: PR ready for review` when it is not a draft.
+
+### Example
+
+```
+Hi Patrick,
+
+I opened [a draft docs PR](https://github.com/acme/docs/pull/840) for the Book Club launch on November 10. It's a draft because the /book-club page hasn't merged yet; I'll mark it ready once it has.
+
+As more of the feature merges, I'll add it to this PR and reply here. I'll check in again on November 4.
+
+Here's what I'm following for this launch:
+
+- [3 PRs merged into acme/site](https://github.com/acme/site/pulls?q=is%3Apr+base%3Afeature%2Fbookclub) on the feature/bookclub branch, with 1 more still open
+- [2 PRs merged into acme/api](https://github.com/acme/api/pulls?q=is%3Apr+label%3Abook-club) labeled book-club
+- [Book Club launch docs](https://github.com/acme/docs/pull/839), the docs branch this PR targets
+- [The BOOK project in Jira](https://acme.atlassian.net/jira/software/projects/BOOK/boards/12), where launch tasks are tracked
+- [Book Club spec](https://www.notion.so/acme/Book-Club-spec-3f2a9c) and [Launch checklist](https://www.notion.so/acme/Book-Club-launch-checklist-8d41e0) in Notion
+- #launch-bookclub in Slack
+
+If I missed a channel or doc, tell me in the thread linked below and I'll add it.
+```

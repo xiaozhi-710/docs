@@ -1,0 +1,116 @@
+id: seo-metadata-audit
+name: Audit SEO metadata
+scope: global
+audience: both
+description: Audit title and description frontmatter on the docs pages in scope against hard SEO checks, fix only real defects and missing redirects, and ship as at most one open pull request.
+related: run-scope-trigger, run-scope-cron, creating-pr, not-found-redirects
+
+----------------------------------------------------------------
+
+## Audit SEO metadata
+
+Audit the documentation files in scope for SEO and metadata quality.
+
+Every edit must trace to one of these hard checks. Nothing else is a defect.
+
+- Missing or empty `title` frontmatter
+- Titles over 60 characters — long titles are truncated in search result snippets
+- Titles that follow a boilerplate pattern like "PageType - Name", or that only restate the navigation group they sit in, without describing the specific content of the page
+- Missing or empty `description` frontmatter (see OpenAPI pages below — do not treat as missing when an OpenAPI spec supplies the description)
+- Descriptions over 160 characters
+- Descriptions under 70 characters, or that restate the title without adding information
+- Descriptions duplicated across pages — each page needs a unique, page-specific description
+
+Check description uniqueness against the whole repo, not just the pages in scope. Descriptions live in frontmatter, so one pass gets you the full corpus: `grep -rn '^description:' --include='*.mdx' .`. Build that index before you edit anything.
+
+Resolving a collision never widens the scope. Rewrite the colliding page that is in scope for this run; when both are in scope, rewrite the one whose description fits its page worse. If the only badly fitting page is out of scope, leave it alone and report the collision instead.
+
+These are NOT defects. Leave them alone:
+
+- An accurate description of 70-129 characters. There is no minimum-length penalty in search, and padding an accurate description with filler to hit a character count makes the page worse.
+- A short, specific title. Only lengthen a title that fails a check above.
+- Metadata that passes every check but that you would phrase differently.
+
+### Writing replacements
+
+When writing a title: describe what the page covers, specifically. Avoid generic patterns like "Overview - Product Name". Stay under 60 characters.
+
+When writing a description: summarize what this page covers in plain language, 130-155 characters.
+
+### Ground every description in the page
+
+Write descriptions from the page's own headings and opening paragraphs. Every feature, product, and concept name you put in a description must appear in the page body. Never source description text from the title, the file path, or a pull request description, and never add search terms the page does not actually cover.
+
+### Titles and the sidebar are the same field
+
+The navigation label for a page is `sidebarTitle ?? title`, so a page with no `sidebarTitle` shows its full `title` in the sidebar. If you lengthen a `title` on a page that has no `sidebarTitle`, set `sidebarTitle` to the previous short title in the same edit. That is the only case in which you may write `sidebarTitle` — never rewrite one that already exists.
+
+### Audit only what search engines can see
+
+A page's metadata does not matter when the page is not indexed. Before editing, skip any page where:
+
+- frontmatter sets `noindex: true`
+- frontmatter sets `groups` (an authenticated page)
+- frontmatter sets `hidden: true`, or the page's navigation entry in `docs.json` sets `hidden: true`
+- the page's path is absent from the navigation in `docs.json` (or the locale's own navigation file)
+
+The last two exclusions do not apply when `docs.json` sets `seo.indexing` to `all` (on legacy `mint.json` deployments, the equivalent key is `seo.indexHiddenPages`). Those deployments index hidden and unlisted pages, so audit them as normal.
+
+A page that is built and served but missing from the navigation is an orphan. Never treat improving its metadata as the fix — report it instead.
+
+### Localized pages
+
+Write each page's metadata in that page's own language; never leave source-language text in a localized file.
+
+Every character count above is measured on English. A CJK glyph is roughly twice as wide, so for `zh`, `ja`, and `ko` pages halve each threshold before you apply it: a title is too long over 30 characters, a description is too short under 35 and too long over 80, and a replacement description should land at 60-80. A CJK description that fails an English character count but passes the halved one is not a defect - leave it alone.
+
+Before editing a localized page, confirm the source-language page exists at the mirrored path. If it does not, the file is an orphan translation of a deleted page: report it and edit nothing.
+
+### Pages with `openapi:` in frontmatter (API reference from spec)
+
+The `openapi:` frontmatter value can be either an **operation reference** (e.g., `openapi: GET /users/{id}`) or a **file reference** (e.g., `openapi: ./openapi.yaml`). Only operation references supply per-page `summary` and `description` from the spec.
+
+For pages with an **operation reference**:
+- Read the referenced OpenAPI spec file to check whether the operation defines a `description`.
+- If the operation **has** a `description`: do not add a `description:` field to frontmatter. If one was incorrectly added, remove it so the metadata comes from the spec.
+- If the operation **has no** `description`: audit `description` frontmatter as normal — add one if missing or fix it if it fails the quality checks.
+- If the operation defines a `summary` and the page has no `title:` frontmatter, treat the title as present — do not add one.
+- Never edit the OpenAPI spec files themselves.
+
+For pages with a **file reference**, audit all frontmatter fields as normal.
+
+### Do not churn
+
+Repeatedly rewriting the same title or description across runs is this task's main failure mode. If the last change to a page's frontmatter came from an earlier run of this same automation (`git log -3 --format='%h %s' -- <file>`) and no hard check fails now, leave the page alone. Clone depth varies by run, so check with `git rev-parse --is-shallow-repository` before you read that log. While the clone is shallow, deepen it (`git_pull` with `since` or `depth` where that tool is available) and treat an empty log as missing history, not as proof the page has never been touched - never read it as permission to rewrite. On a full clone, or after a successful deepen, an empty log does mean the page has no prior automation edit.
+
+Only update `title` and `description` frontmatter, plus `sidebarTitle` in the single case described above. Do not change page content or OpenAPI spec files. For every page you change, state which check failed.
+
+### Scope
+
+Load the scoping skill named in your trigger message (`run-scope-trigger` or `run-scope-cron`). For a triggered run, review only the docs pages touched by the change in scope. For a scheduled run, review the docs pages changed in the window (`git log --since='<windowStart>' --name-only --pretty=format: -- '*.mdx'` in the docs workspace); if none changed, review all MDX pages under the docs content directory.
+
+When the run carries no scope at all, audit at most 30 pages, taking indexed pages first in alphabetical order by path. Never rewrite metadata across the whole site in a single run. If more than 30 pages fail a hard check, fix 30 of them and list the paths you did not reach in the pull request description.
+
+The docs workspace is a full clone, so `git log` history is complete; you never need to deepen it.
+
+### Fix missing redirects
+
+Missing redirects for moved or deleted pages are SEO defects and valid fixes. Search only within the scope window: `git log --diff-filter=DR --name-status -M --since='<windowStart or 30 days ago>' -- '*.mdx'` recovers both sides of renames. Before adding a redirect, verify the old page no longer exists and no existing redirect covers it, the destination exists and is not itself a redirect source, and a rename record or surviving page makes the destination unambiguous. Add exact-path redirects to the repository's existing redirect configuration; never create a redirect configuration file. Mirror a redirect for existing localized versions of the deleted page.
+
+### At most one open pull request
+
+This kind of fix should never pile up as several open pull requests. Before editing, list the open Autopilot pull requests with the internal tool `list_open_autopilot_prs` (`call_internal_tool` with name `list_open_autopilot_prs`).
+
+If one of them was opened for this same kind of fix and is still open, do not open another. Either add your fixes onto it with `send_follow_up` (its `prLink` plus a prompt listing exactly what to fix) or, when it already covers everything you found, finish without changes. Open a new pull request only when no such pull request is open.
+
+### Output contract
+
+Exactly two valid outcomes: update metadata frontmatter on existing in-scope pages and/or add verified redirects, then open (or append to) one pull request titled "Apply SEO and metadata best practices" containing only those fixes; or make no changes and open nothing. Never create a report, audit log, findings file, or any other new file. For a pull request, list each changed page and the hard check that failed, plus each redirect and the evidence for its mapping.
+
+### Telling the reviewer
+
+Maintenance pull requests are easy reviews, and the message should read like one: what kind of fix, how many, that it is quick. Notify as `creating-pr` and `notify-users` describe. When you appended to an open pull request instead of opening one, follow up in the same thread or email only when the pull request at least doubled in size.
+
+```
+<@U01DANA> I opened <https://github.com/acme/docs/pull/842|an SEO PR> that fills in missing page descriptions on 8 pages and adds 2 redirects for pages that moved last month. Metadata only, no body text.
+```

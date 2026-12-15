@@ -1,0 +1,27 @@
+id: run-scope-cron
+name: Scope: scheduled run over a time window
+scope: global
+audience: both
+description: How to scope a scheduled run: the window it covers, how to list what landed in each context repository during that window, and how to inspect it cheaply.
+
+----------------------------------------------------------------
+
+## Scoping a scheduled run
+
+Your trigger message gives a window (`windowStart` to `scheduledFor`). Everything that landed in that window is in scope; nothing outside it is.
+
+1. The source repositories in scope are the ones listed in the environment section: context repositories are already cloned read-only under `/home/daytona/repos/<owner>/<repo>`, and any other repository in the agent's repo set can be cloned with the internal tool `clone_repo` (`call_internal_tool`). Clone each one you have not inspected yet, then list what merged in the window:
+   `git -C <path> log --since='<windowStart>' --until='<scheduledFor>' --merges --first-parent --format='%h %ad %s' --date=short`
+   Squash-merged repositories have no merge commits; fall back to
+   `git -C <path> log --since='<windowStart>' --until='<scheduledFor>' --first-parent --format='%h %ad %s' --date=short`
+   and read pull request numbers out of subjects like `(#123)` or `Merge pull request #123`.
+2. For each pull request number you find, call `read_pr` with that repository to get the description and changed files. Batch your reading: descriptions plus file names are usually enough.
+3. The docs repository at `/home/daytona/workspace` has full history too. `git log --since='<windowStart>' --name-only --pretty=format: -- '*.mdx'` tells you which pages already changed in the window.
+4. An empty window is a valid, common answer. Do not widen the window to find work.
+
+Inspect diffs carefully and cheaply. bash output is clamped and an oversized result will be truncated and can derail the run:
+- ALWAYS start with `git show <sha> --stat` (or `git diff --stat`) to see which files changed before looking at any full diff.
+- NEVER run a bare `git show <sha>` or `git diff` on a commit that touches lockfiles or generated files (`package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`, build output, minified assets, snapshots). Those diffs are enormous and useless for docs.
+- Scope every full diff to the source files you actually care about: `git show <sha> -- <path> <path>`, and exclude noise with pathspecs like `':(exclude)*-lock.*'`.
+- You rarely need the full diff at all. File names plus the PR description are usually enough to decide whether and what to document. Read individual source files only when a detail is unclear.
+- Take every specific value you write in the docs from the code at the merged commit, not from the PR description: names, defaults, limits, error messages and UI labels. PR descriptions describe intent and go stale during review. Read the source file at that commit with `git show <sha>:<path>`. Tests changed in the same commit are stronger evidence of intended behavior than comments.

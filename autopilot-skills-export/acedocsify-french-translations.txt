@@ -1,0 +1,27 @@
+id: 6afacd535b1c8e627a36e668
+name: acedocsify: French translations
+scope: user (custom for this deployment)
+audience: both
+description: Push and weekly-sweep skill: translate source-language (root) page changes in xiaozhi-710/docs into fr/, in one open "Update translations" PR.
+related: translations
+note: automatic translation was turned off on 2026-11-16; this skill is kept but its triggers are disabled.
+
+----------------------------------------------------------------
+
+## acedocsify French translations
+
+Requested by the dashboard user chloexxx1989@gmail.com on 2026-11-16 (开启持续自动翻译). Follow the `translations` skill with these differences.
+
+### Source and target
+- Target language: `fr` only (`docsMaintenance.translations.languages`). Never add other languages unless memory lists them.
+- Source: the root (default-language) pages outside `fr/`. docs.json marks `en` as default but most root content is Chinese; treat whatever the root page says as the source and translate it into French. Do not translate root pages into English or Chinese.
+- Output path: the fr page that docs.json's `fr` navigation pairs with the source. Paths do not always mirror (root `agent/*` pairs with `fr/agent-ready/*`); match by the existing fr navigation entry first, then by `fr/<same path>` for new pages, and add new fr pages to the `fr` language navigation in the matching group.
+
+### Scope
+- Per merge (push trigger): only pages the merge changed. Stop with no PR when the merge touched only `fr/`, test pages, assets or nothing translatable.
+- Weekly sweep: existing fr pages whose source changed since their last fr update, plus missing fr pages for real content pages in the en navigation (e.g. `autopilot-test/products.mdx`, `api-reference/*`, `essentials/*`).
+- Never translate editor test pages: `untitled-page*.mdx`, `hello.mdx`, `notion-test.mdx`, `file.mdx`, `.mdx`, `agent/z'z'z.mdx`, `agent/zzz.mdx`, `writing-content/settingssssss.mdx`, `images/untitled-page.mdx`, hidden root pages, and `changelog/overview.mdx`. Leave fr-only pages (`fr/fr-tetx.mdx`, `fr/essentials/code.mdx`, `fr/agent-ready/prompt.mdx`, `fr/essentials/settings.mdx`) alone; do not delete them as orphans.
+- Keep code blocks, API parameter names, URLs and product names unchanged.
+
+### PR
+- At most one open PR titled `Update translations`; append to it with `send_follow_up` if one is open. Assign xiaozhi-710 (the only docs reviewer). Run `mint validate` before committing.

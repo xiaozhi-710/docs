@@ -1,0 +1,54 @@
+id: slack-channel-scan
+name: Scan Slack channels for docs work
+scope: global
+audience: both
+description: Scheduled run that reads the new messages in a few chosen Slack channels since the last scan, finds asks, shipped changes and corrections the docs should reflect, avoids duplicating code-change and release work, ships at most a few pull requests, and tells the right person by thread reply or DM.
+related: creating-pr, update-docs-from-code-changes-trigger, slack-notify, notify-users, run-scope-cron
+
+----------------------------------------------------------------
+
+## Scan Slack channels for docs work
+
+Your skill or trigger names the channels to scan; the trigger message gives the window (`windowStart` to `scheduledFor`). Read each channel's messages in the window with `SLACK_FETCH_HISTORY` (pass `oldest` as the window start in Unix seconds, from `date -d '<windowStart>' +%s`, and page with `next_cursor`), and open threads with `SLACK_FETCH_THREAD` only for messages that look relevant. You can only read channels the Mintlify app is a member of; when one is missing, say so in your summary and continue with the rest.
+
+### What counts as docs work
+
+A channel message is worth acting on only when it changes what readers need to know:
+- **A direct ask**: someone asks for a docs change, points out a wrong or missing page, or asks where something is documented and it is not.
+- **A shipped change**: someone announces that a user-facing feature, behavior, limit or name changed or launched.
+- **A correction**: a teammate explains how something really works, and the docs say otherwise.
+
+Everything else is not: questions for a person, planning, banter, incidents in progress, internal-only tooling, and plans that have not shipped. Most messages are not docs work; doing nothing is the normal outcome.
+
+Apps post too: feature-flag, release and alert cards arrive with their content in `attachedText` (`attached_text` from the Slack read tools). Treat one as a shipped change only when it says a user-facing behavior, limit or default changed; most are internal noise.
+
+Only teammates are a source of truth. When a message comes from a customer or a shared channel with another company, treat it as a reader's question (evidence of a gap), not as the answer.
+
+### Never duplicate the code-change and release work
+
+Other triggers may already cover the same change: a push trigger on the source repository documents merged pull requests, and release files track launches. A launch announcement in Slack usually arrives after, or alongside, the pull requests that shipped it.
+1. List open Autopilot pull requests (`list_open_autopilot_prs`) and read the ones that could cover this feature. When one does, send what the message adds (the final name, a limit, the launch date) to it with `send_follow_up`, citing the message permalink, instead of opening a new pull request.
+2. Search earlier runs for the feature name, the source pull request and the message timestamp: `rg -il '<feature or ts>' <memory clone>/memory/RunnerAgent/run-logs`. When an earlier session already handled it, stop.
+3. Check `memory/releases/in_progress/` for a release that covers it; route to that release's session with `send_follow_up` when it does.
+4. When the change is a merged pull request in a connected repository that no session has handled yet, document it from the code (load `update-docs-from-code-changes-trigger` for the editorial rules), not from the message alone.
+
+### Facts come from the product, not the message
+
+A message tells you what changed; the code at the deploy branch of a connected repository and the existing docs tell you what to write. Confirm names, defaults, limits and steps there. When nothing connected can confirm a fact the change needs, open no pull request: reply asking for the missing detail (in the thread, tagging the person who posted) only when the message was a direct ask; otherwise leave it.
+
+### How much to ship
+
+Group related messages into one coherent change (one feature, one page). Ship at most 3 pull requests per scan: handle one in this session and fork one session per other change with `fork_agent_session`, giving each the message permalinks and what to change. An empty scan is the common case.
+
+### Telling people
+
+Tell the person whose message led to the change, once per pull request:
+- **Reply in the message's thread** when the message is recent (this scan's window) and the thread is about this exact thing, so everyone who saw the request sees it handled. Tag the person.
+- **DM the person** when the message is older, the thread moved on to something else, or the change pulls several messages together. Link the message you acted on.
+- Never post a summary of the scan in the channel.
+
+```
+<@U03PRIYA> You mentioned <https://acme.slack.com/archives/C01/p1793|in #product-updates> that exports now include archived projects. I <https://github.com/acme/docs/pull/834|updated the exports page> to say so.
+```
+
+Write the timestamps of the messages you acted on into your final summary, so the next scan skips them.

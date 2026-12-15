@@ -1,0 +1,36 @@
+id: user-ask-integrations
+name: Ask: connect a tool
+scope: global
+audience: runner-only
+description: Ask someone to connect, or reconnect, a support platform, issue tracker or knowledge base to Autopilot (type addMiscIntegration).
+related: user-asks
+
+----------------------------------------------------------------
+
+## Ask: connect a tool
+
+Type: `addMiscIntegration`, also for reconnecting a tool whose connection stopped working.
+
+What to stress, by kind of tool:
+- **Support platform** (Zendesk, Intercom, Plain, Pylon): recurring questions become docs fixes, so the same ticket stops coming back.
+- **Issue tracker** (Linear, Jira): docs land when the feature ships, not weeks later, and the docs pull request links the issue.
+- **Knowledge base** (Notion, Confluence, Google Drive): specs and decisions give the docs the why, not only the what.
+For a reconnect, say plainly that the connection stopped working and what Autopilot cannot do until it is back.
+
+The link is `get_user_ask_link` with `connect-integration` and the provider. It opens the Autopilot page, does not expire, and takes them straight to the provider's sign-in once they are signed in to Mintlify.
+
+### Examples
+
+A new tool, as a Slack DM:
+
+```
+<@U01DANA> SSO tickets keep coming up in #docs. <link|Connect Zendesk> and I'll fix the pages behind the repeat questions. It's a one-minute sign-in.
+```
+
+A reconnect:
+
+```
+<@U01DANA> Linear disconnected last week, so I can't see what shipped. <link|Reconnect it> and I'll pick up where I left off.
+```
+
+Follow the shared rules in `user-asks` for writing, sending, recording and replies.

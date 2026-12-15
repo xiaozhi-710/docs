@@ -1,0 +1,19 @@
+id: release-watch
+name: Release watch run
+scope: global
+audience: both
+description: For triggers the background agent sets up to watch one release: check its channels, projects, specs and pull requests for changes, forward anything that affects the docs to the release thread, and keep the release file current. No docs edits in this run.
+related: feature-release
+
+----------------------------------------------------------------
+
+## Release watch run
+
+A trigger the background agent created for one release started this run. The deployment skill that names this one tells you which release and which sources to check. You do not edit docs or open pull requests here; the release thread does that.
+
+1. Read the release file under `memory/releases/in_progress/` in the memory clone, using its absolute path from the Memory section. If it has moved to `legacy/`, finish and say so.
+2. Check each source named for the window (since the trigger's last run): new messages in its channels and threads, issue-tracker changes in its projects (status, scope, launch date), edits to its specs, and new or merged pull requests on its branches and repositories. Read only what changed.
+3. Decide what matters for the docs: a renamed setting, a changed default, a moved launch date, a dropped or added capability, a decision about naming, a new stakeholder. Ignore chatter that changes nothing a reader would see.
+4. Forward what matters with `send_follow_up` to the release's open docs pull request (`prLink`) or, without one, to the most recent session in `relevantsAgentSessionThreads` (`sessionId`). One follow-up per run, with every change in it: what changed, where you saw it (link), and what it means for the docs.
+5. When you find new sources (a channel, a thread, a spec, a pull request) or a new launch date, call the internal tool `start_release_based_skill`, add them to the release file and push with the internal tool `push_memory`.
+6. When nothing relevant changed, send nothing and finish with one sentence saying so.

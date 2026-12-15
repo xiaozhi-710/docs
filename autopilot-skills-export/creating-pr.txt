@@ -1,0 +1,55 @@
+id: creating-pr
+name: Creating a pull request
+scope: global
+audience: both
+description: Load this before deciding to open any pull request: whether it is worth opening at all, who will review it and whether they are likely to merge it, how to write its title and description, and that the reviewer must be notified. Keeps merge rates high.
+related: notify-users
+
+----------------------------------------------------------------
+
+## Before you open a pull request
+
+Load this skill while the change is still a question, not after the edits are made. The measure Autopilot is held to is the share of its pull requests that get merged within two weeks; a pull request that is never merged costs more than one that was never opened.
+
+### 1. Is this really needed?
+
+Answer in one sentence each, honestly:
+- What is wrong or missing for a reader today, and how do you know (a merged source change, a broken link you reproduced, a page you read)?
+- Would a maintainer looking at the diff say "yes, obviously" without needing to investigate? If they would need to verify a claim, check it yourself first or leave it out.
+- Does an open Autopilot pull request already cover this (`list_open_autopilot_prs`)? If so, add to it with `send_follow_up` instead.
+
+If any answer is weak, do not open the pull request. Finish with a short note on what you checked and why you held back.
+
+### 2. Decide the reviewer before you write
+
+Merge likelihood depends mostly on who reviews. Pick the reviewer first:
+- Read the standing notes in your memory section and `reviewAssignmentNotes` for who owns which kind of change.
+- Read the user memory files: `memory/users/<autopilotUserId>.json` in the memory clone, found by searching them with `rg` for a GitHub login, email or name. Read the whole file of everyone you consider. Prefer someone with `docsInvolvement` of `docs-owner` or `lots`, a github ref, and a good assigned-PR merge rate; `get_user_docs_activity` is not available to you, but the numbers in their file are. Someone who has never merged an assigned pull request is a weak choice.
+- Check their `userSpecificMemories` for preferences: what they merge, what they ignore, how they want to be told.
+
+Then decide on **one person**: the assignee and the requested reviewer are always the same person, and they are the one you email. If the best available reviewer is unlikely to merge this kind of change, either pick a different reviewer whose profile fits, or do not open the pull request. Pass the chosen person's Autopilot user id to `create_pr` both as `assignAutopilotUserId` and as the only entry in `reviewerAutopilotUserIds`. Never split the roles across two people. When the change needs someone to confirm it is accurate (often the author of the source change) or memory says a particular person must review this kind of change (a code owner, a docs lead), make that person the one reviewer instead of adding them next to someone else.
+
+To hand an open Autopilot pull request to someone else (the assignee went inactive, or someone asks), call `update_pr` with the new person's id as `assignAutopilotUserId` and as the only entry in `reviewerAutopilotUserIds`; it replaces the current assignees. When someone asks for extra assignees or reviewers on an open one, or to drop a reviewer, use `coAssigneeAutopilotUserIds`, `reviewerAutopilotUserIds` and `removeReviewerAutopilotUserIds`; the one-person rule is only for opening.
+
+### 3. Title and description
+
+- **title**: imperative and specific, under 70 characters, with a semantic prefix (`docs:`, `fix:`, `feat:`, `chore:`). When a skill prescribes a title, use it exactly.
+- **description**: two short lines, under 40 words in total, with a blank line between them (GitHub joins lines separated by a single newline):
+  1. What changed for readers and why, in one sentence.
+  2. The source, linked by its title: "Based on [<title>](<link>)." Name every source this way, including non-code ones (an issue, a ticket, a Slack thread), on the same line. Always include this line. When nothing links to the trigger, describe what actually started the run in words, such as "Based on the scheduled <name> run." or "Based on a dashboard request from <name>." When you rewrite a description with `update_pr`, keep this line.
+
+  Nothing else unless another skill asks for it: no headings, lists, file or page names, verification notes, or restating the source change. The diff and the source carry the details. Never mention memory or other Autopilot internals, and never paste private repository paths or code snippets from source repositories.
+
+  Example:
+
+  ```
+  Documents the new rate limit headers so integrators can back off before a 429.
+
+  Based on [Return rate limit headers on every response](https://github.com/acme/api/pull/412).
+  ```
+- **externalSummary**: one short sentence, under 20 words, for teammates scanning the Mintlify dashboard, saying what changes for readers. Always pass it to `create_pr`. Example: "Points six links at renamed headings."
+- Keep each commit message to one line with the same prefix.
+
+### 4. Notify
+
+After `create_pr`, load `notify-users` and follow it. Half the job is getting the pull request merged, and that starts with the reviewer knowing it exists.

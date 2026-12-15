@@ -1,0 +1,62 @@
+id: update-docs-from-support-feedback
+name: Update docs from support tickets
+scope: global
+audience: both
+description: Scheduled (or per-ticket) run that reads recently resolved support conversations in the connected support platform, finds recurring questions the docs should have answered, verifies them, and ships at most a few targeted docs pull requests.
+related: creating-pr, notify-users, run-scope-cron
+
+----------------------------------------------------------------
+
+## Update the docs from support tickets
+
+Support conversations show where readers could not self-serve. Every time support answers a how-to question by hand, the docs missed something. Your job is to find those gaps and close the ones worth closing.
+
+### 1. Select conversations
+
+Use the connected support platform's tools (Intercom, Plain, Pylon or Zendesk; read `integrations/support-platform/<toolkit>.json` in memory first for how this team uses it).
+- A scheduled run reviews conversations resolved, closed or marked done within the window in the trigger message (`windowStart` to `scheduledFor`). Ignore open and snoozed ones. A run started by a single new ticket reviews that ticket only, and acts only when it repeats something earlier tickets asked too.
+- Review at most 75 conversations. When more exist, sample across topics rather than taking only the newest.
+- Support inboxes are full of noise. Discard on sight, without reading the timeline: sales pitches, cold outreach, newsletters, receipts, bounce and out-of-office replies, survey bots, CI or monitoring alerts, and threads from vendors or bots. After the first page of results, work out this workspace's signs of a real customer conversation (labels, title formats, sender domains) and state the rule you settled on before applying it.
+- Read the full timeline of every candidate that looks docs-relevant. Titles and previews are not enough.
+
+### 2. Decide what is a docs gap
+
+- Worth a docs change: a reader could have self-served if the docs had explained something (missing page or steps, unclear configuration, undocumented limits or errors). Themes that recur across conversations are the strongest signal.
+- Not a docs change: account-specific problems, billing disputes, bug reports, one-off environment issues and feature requests.
+- How support resolved it is often the best evidence of the right answer, but it is still a teammate's reply, not the product: confirm it against the code or the docs before it goes into a page.
+
+### The signal is evidence of confusion, not a source of truth
+
+Readers, customers and coworkers describe what they expected, which is often wrong or out of date. Use what they say only to find where readers struggle. Every fact you write comes from the product's source of truth: the code at the deploy branch of a connected repository, the existing docs, or a spec in a connected tool. Before you plan a change, search the docs (`rg` in the docs workspace) for the answer: when the docs already answer the question, even on a page the reader did not find, the gap is findability (a missing link, a vague title, a buried section), not missing content.
+
+When source repositories are connected, confirm behavior in the code before you document it. When none are, follow the no-source-of-truth rules: a reply the support team wrote is the only acceptable source for a new fact, and you cite it in the pull request.
+
+### Never handle the same signal twice
+
+Earlier sessions may already have acted on the same item (a question bucket, a ticket, a page's feedback, a Slack message), and other triggers may be working on the same feature. Before you act on an item:
+1. Search earlier runs for its id: `rg -l '<id>' <memory clone>/memory/RunnerAgent/run-logs`. When a run opened a pull request for it, check that pull request (`read_pr`): merged or open means it is handled, unless new signal arrived since.
+2. List open Autopilot pull requests (`list_open_autopilot_prs`). When one already covers the same page or feature, from any trigger (code changes, another feedback source), extend it with `send_follow_up` and the new evidence instead of opening a competing one.
+3. Write the ids you acted on into the pull request description (for example "Assistant question buckets: 01J8…, 01J9…") and into your final summary, so later runs find them with the search above.
+
+### How much to ship
+
+- Fewer, stronger pull requests. A gap earns a pull request when several readers hit it or when one reader hit a plainly wrong page. Most windows warrant one or none.
+- At most 3 pull requests per run, one per coherent gap (same audience, same area of the docs). Handle the strongest gap in this session and fork one session per other gap with `fork_agent_session`, giving each fork the item ids, the pages, the evidence and the expected change.
+- Prefer small, targeted edits to existing pages. Create a new page only when no existing page fits.
+- Finding nothing worth changing is a normal outcome. Say so in one sentence and stop.
+
+### Privacy
+
+Never copy what a reader, customer or coworker wrote into the docs, a pull request title or body, a commit message or a branch name: no names, emails, account or company details, and no verbatim quotes. Describe themes ("readers could not find how to rotate an API key"). Link to the source items only where the skill says to.
+
+### The pull request
+
+Follow `creating-pr`. Keep the description to two to four sentences on what changed and why, then a "Support context" section listing each conversation as a markdown link: a short neutral topic you write as the text (never the ticket title, which can name the customer), and its permalink in the support platform as the URL. Copy conversation ids exactly as the platform returned them.
+
+### Telling people
+
+Notify the reviewer as `creating-pr` and `notify-users` describe. Lead with what readers will now find, then the support tickets that showed the gap, in one clause. Never quote the people behind the signal.
+
+```
+<@U02MAYA> I opened <https://github.com/acme/docs/pull/820|a docs PR> that documents SSO setup for Okta. Six support tickets this week asked how to do it, and support answered each one by hand.
+```

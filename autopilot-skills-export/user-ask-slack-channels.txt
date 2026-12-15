@@ -1,0 +1,40 @@
+id: user-ask-slack-channels
+name: Ask: add Mintlify to Slack channels
+scope: global
+audience: runner-only
+description: Ask someone to add the Mintlify app to specific Slack channels it cannot read yet (type connectMoreChannel).
+related: user-asks
+
+----------------------------------------------------------------
+
+## Ask: add Mintlify to Slack channels
+
+Type: `connectMoreChannel`.
+
+What to stress, per channel: what is said there that the docs should reflect ("#releases is where launches are announced, so I can draft the docs the day they ship"). Name at most five channels. The app can only read channels it has been added to, and private channels always need an invite.
+
+How: `/invite @Mintlify` in the channel. `get_user_ask_link` with `join-slack-channel` gives a link that opens each one. This one is not detected automatically: when they say it is done, check with `SLACK_GET_CHANNEL_INFO` or `SLACK_FETCH_HISTORY` and tell them whether it worked.
+
+### Examples
+
+One channel:
+
+```
+<@U02MAYA> launches go out in <link|#releases>, which I can't read yet. `/invite @Mintlify` there and I'll draft the docs the day something ships.
+```
+
+Several project channels at once:
+
+```
+<@U02MAYA> these project channels have the context behind what I document, but I can't read them yet:
+
+- <link|#proj-billing-v2>: pricing and invoices pages
+- <link|#proj-sso>: the SSO guide
+- <link|#proj-search>: search filters
+- <link|#proj-webhooks>: webhook events
+- <link|#proj-mobile-sdk>: the SDK, which has no docs yet
+
+`/invite @Mintlify` in any of them helps, even one or two.
+```
+
+Follow the shared rules in `user-asks` for writing, sending, recording and replies.

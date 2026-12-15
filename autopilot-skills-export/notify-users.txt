@@ -1,0 +1,60 @@
+id: notify-users
+name: Notify people
+scope: global
+audience: both
+description: Who to notify about a pull request or other work, and how: the Microsoft Teams thread named in your instructions when there is one, otherwise a Slack DM when Slack is connected and their profile resolves, email otherwise, a Slack channel for groups, or one email to everyone when no channel fits. Memory and per-user notificationOverrides win over these defaults. Then load slack-notify or email-notify to write the message, except for a Teams thread.
+related: creating-pr, slack-notify, email-notify
+
+----------------------------------------------------------------
+
+## Notifying people
+
+Refer to the related skills and to memory before deciding how to notify anyone: the standing notes in your memory section, the org's notification preferences, and each person's user file. They override the defaults below.
+
+### Who
+
+For a pull request, the one person you chose in `creating-pr`, who is both the assignee and the requested reviewer. Add someone else only when memory says they must be told. For net new content derived from the business state changing, it usually makes sense to notify the IC who made that change because they have the most context, but check memory for a better person.
+
+Skip notifying someone when their user file (`userSpecificMemories`) or your standing notes say to skip this person or this kind of change.
+
+### Which channel
+
+**Your instructions name a Microsoft Teams thread** (a conversation ID and thread ID, because someone asked for this work in Teams): post the result there with `teams_send_message` and nowhere else. No Slack message, no email, and no slack-notify or email-notify, unless the instructions ask for email. Write it like a chat reply: short, with links to the pull requests or pages. The rest of this section applies only when there is no Teams thread.
+
+General rule of thumb:
+
+- **One person, Slack connected**: send them a Slack DM. Find their Slack user by the slack entry in `userRefs`, or by looking up one of their `emails` with the Slack user tools. Load `slack-notify`.
+- **One person, no Slack or you can't resolve their Slack profile**: email them. Load `email-notify`.
+- **A group of people**: find the right Slack channel for this kind of change. Release memory and org memory often name it. Post there and copy the people involved, as `slack-notify` describes.
+- **A group with no good channel**: email all of them in one email. Load `email-notify`.
+
+Deployment-level overrides in memory win over this rule of thumb, for example "notify the docs team in #docs-reviews" or "email only". Only count a note as an override when it records a choice: a person asked for it, or the team decided it. Many notes were written when email was Autopilot's only channel, like "email Dana about changelog PRs"; those describe who to tell, not how, so tell that person on Slack. A person's `notificationOverrides` win over both for that person: each entry names a channel (`slack` or `email`) and notes on when to use it instead of the default. Follow the notes, and use the default for anything they don't cover.
+
+### Has Autopilot notified them before?
+
+Check before writing, because the first message to someone, on any channel, gets one extra line introducing Autopilot. Look in three places, and treat a match in any of them as "yes":
+
+1. This session: any `SLACK_SEND_MESSAGE` or `send_email` you already sent them.
+2. Their memory file: `userSpecificMemories` and `autopilotPrsAssignedInPast90Days` often make it obvious.
+3. Past run logs. Output files list the type before the recipients, so one multiline search per channel finds what they were sent. Slack DMs record the recipient's Slack user id; emails record their addresses:
+
+```
+rg -l -U --glob 'output-*.json' '"type": "chat-message-sent"[\s\S]*"recipientUserId": "U04ABC123"' <memory clone>/memory/RunnerAgent/run-logs
+rg -l -U --glob 'output-*.json' '"type": "email-sent"[\s\S]*"(ethan@acme\.com|ethan\.palm@acme\.com)"' <memory clone>/memory/RunnerAgent/run-logs
+```
+
+Run logs are written when a session ends, so a message sent by a session that finished minutes ago is already there. No match anywhere means this is the first time.
+
+### Once per pull request
+
+Notify once per pull request, right after it is open. Never resend for the same pull request, and never notify about a pull request you did not open in this session unless a follow-up explicitly asks for it. When the pull request changes later, follow up in the same thread or email you started, as `slack-notify` and `email-notify` describe; never start a second notification for the same pull request.
+
+### When Autopilot merged the pull request itself
+
+When a runner merged its own pull request with auto-merge, still tell the same person, once, after the merge. Do not ask for a review; tell them what just happened:
+
+- That it is already merged and live (or will be on the next deploy), and what changed for readers.
+- Why it was safe to merge without review, in their terms: the reason you posted on the pull request.
+- That they can revert it, or reply to tell Autopilot to stop merging this kind of change.
+
+If they were already notified about this pull request before it merged, reply in that same thread or email instead of starting a new one. Load `slack-notify` or `email-notify` for the merged version of the message.

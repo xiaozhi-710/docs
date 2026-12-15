@@ -1,0 +1,30 @@
+id: github-releases
+name: GitHub release triggers
+scope: global
+audience: both
+description: How GitHub release triggers work, when the GitHub App can use them (and what to tell people when it cannot), and the common ways to use one: a changelog entry per release, resuming work that waits on a release, or, rarely, feature docs. Load it before setting up or explaining a release trigger, or when someone asks for docs or a changelog on each release.
+related: routine-releases, release-management, changelog
+
+----------------------------------------------------------------
+
+## GitHub release triggers
+
+### Check access first
+
+Release triggers need the Mintlify GitHub App on a version that receives GitHub release events; installations made before release triggers existed do not. Call the internal tool `check_github_release_access` (`call_internal_tool`) before setting one up or offering one. When `hasReleaseAccess` is false, `create_trigger` refuses release triggers: tell the people who manage Autopilot what its `message` says (a GitHub organization owner updates the Mintlify GitHub App to the latest version), and fall back to a cron trigger until they do.
+
+### How to use one
+
+A GitHub release trigger `{ githubRelease: { repos: ["owner/repo"], tags?, includePrereleases? } }` starts a runner when a release is published on a connected repository. The runner gets the tag, the release notes, and the commits since the previous matching release. `tags` are glob patterns on the tag name (`cli-v*` in a monorepo that releases several products); without `tags` every release fires. Pre-releases are skipped unless `includePrereleases` is true. Pushing a tag without publishing a GitHub release fires nothing, so confirm the team publishes GitHub releases, not just tags, before relying on one: `githubReleases` in the repository's file under `integrations/code/` in memory says whether it does and under which tag patterns, and its `notes` record which triggers act on them. Keep it current when you add or change a release trigger.
+
+There is no global runner skill for release triggers: what a release should start differs by team, so write the deployment skill for the trigger yourself, based on one of these:
+
+- **Kick off a changelog entry (most common).** Entries in the changelog follow GitHub releases: tag names or release notes match the entries, often on the same day. The skill tells the runner to read the release notes and the commits since the previous release, open the pull requests behind them with `read_pr` for detail the notes leave out, and write the entry in the format of the merged changelog pull requests. Scope `tags` broadly enough to catch patch releases. Unless the changelog history shows one entry per patch release, patches add their items to the most recent entry instead of starting a new one (the roll-up step of the `changelog` skill). Set `changelog.options` to include `"github-release"` in `main.json`, and replace any cron that only polls for new tags.
+- **Resume other work waiting on the release (common).** A release is often the moment docs that were held back can ship. The skill tells the runner to look for that work instead of writing docs itself: open Autopilot pull requests in draft for changes in this release (`list_open_autopilot_prs`), releases in `memory/releases/in_progress/` whose features ship in it, and a routine release in progress (`relationToGithubReleases` in `routineReleaseSchedules`). For each, it sends a follow-up with `send_follow_up` to that pull request or the release's thread, naming the release, so that session takes its pull request out of draft, finishes the drafting, or moves the release forward. This is often the best catalyst for feature releases and routine releases.
+- **Drive feature docs (rare).** The release replaces per-merge code-change triggers as the moment to document features: the skill extends `update-docs-from-code-changes-cron` and treats the commits since the previous release as the window. Only when the evidence says so, for example a team whose docs land on release day and whose reviewers rejected per-merge pull requests. Record the reason in `main.json` (`codeChanges` and `overlappingUpdateTriggers`), and never run it next to a push trigger on the same repository.
+
+One trigger can do more than one of these (a changelog entry plus a follow-up to waiting pull requests); say so in its skill. Scope `tags` so each trigger fires only for the product it is about.
+
+### In a conversation
+
+When someone asks for docs or a changelog on each release, check access first. With access, set it up: a deployment skill for the use they want (`create_skill`) and the trigger bound to it (`create_trigger`), scoped to the repository and tags they named. Then tell the background agent with `update_memory` (which repository, which tags, which use) so memory stays in step. Without access, explain what to update and that you will use a schedule until then. Describe it in their terms (a changelog entry each time you publish a release), never as triggers or skills.

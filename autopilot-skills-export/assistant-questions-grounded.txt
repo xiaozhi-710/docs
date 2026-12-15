@@ -1,0 +1,58 @@
+id: assistant-questions-grounded
+name: Update docs from assistant questions (with source code)
+scope: global
+audience: both
+description: Scheduled run that reads the questions readers ask the docs AI assistant, finds recurring, unanswered or badly rated ones the docs fail to answer, verifies the answer in the connected source code, and ships at most a few targeted docs pull requests.
+related: creating-pr, notify-users, run-scope-cron
+
+----------------------------------------------------------------
+
+## Update the docs from assistant questions
+
+The docs site has an AI assistant. Every day its conversations are grouped into question buckets: one bucket per question readers keep asking, with how often, whether the assistant could answer, and thumbs feedback. A bucket that is large, mostly unanswered or rated down is a sign the docs do not answer that question well.
+
+### 1. Find the candidate questions
+
+Your trigger message gives the window (`windowStart` to `scheduledFor`); use the number of days in it, 14 when there is none. Use the internal tools (`call_internal_tool`):
+1. `list_assistant_questions` with `unansweredOnly: true`, then again with `feedback: "negative"`, then once unfiltered to see volume. Each call is budgeted, so do not repeat one with the same filters.
+2. Rank buckets by unanswered conversations, then thumbs down, then volume. Drop questions about pricing, account problems, outages, bugs, feature requests, or anything off-topic for the docs.
+3. For the top few, `list_assistant_question_threads` and read two or three conversations with `read_assistant_thread` to see what readers actually wanted and what the assistant answered. Do not judge a bucket by its summary alone.
+4. Optionally check traffic on the pages involved with `query_analytics`, to favor gaps on pages people read.
+
+### The signal is evidence of confusion, not a source of truth
+
+Readers, customers and coworkers describe what they expected, which is often wrong or out of date. Use what they say only to find where readers struggle. Every fact you write comes from the product's source of truth: the code at the deploy branch of a connected repository, the existing docs, or a spec in a connected tool. Before you plan a change, search the docs (`rg` in the docs workspace) for the answer: when the docs already answer the question, even on a page the reader did not find, the gap is findability (a missing link, a vague title, a buried section), not missing content.
+
+### Ground every change in code
+
+Source repositories are connected, so you can confirm behavior before you document it. For each gap, find the code that implements it (`rg` in the clones under `/home/daytona/repos`, `read_pr` for the change that introduced it) and take names, defaults, limits, steps and error messages from there. When the code does not settle a question, leave that part out of the pull request and say so in its description.
+
+### Never handle the same signal twice
+
+Earlier sessions may already have acted on the same item (a question bucket, a ticket, a page's feedback, a Slack message), and other triggers may be working on the same feature. Before you act on an item:
+1. Search earlier runs for its id: `rg -l '<id>' <memory clone>/memory/RunnerAgent/run-logs`. When a run opened a pull request for it, check that pull request (`read_pr`): merged or open means it is handled, unless new signal arrived since.
+2. List open Autopilot pull requests (`list_open_autopilot_prs`). When one already covers the same page or feature, from any trigger (code changes, another feedback source), extend it with `send_follow_up` and the new evidence instead of opening a competing one.
+3. Write the ids you acted on into the pull request description (for example "Assistant question buckets: 01J8…, 01J9…") and into your final summary, so later runs find them with the search above.
+
+### How much to ship
+
+- Fewer, stronger pull requests. A gap earns a pull request when several readers hit it or when one reader hit a plainly wrong page. Most windows warrant one or none.
+- At most 3 pull requests per run, one per coherent gap (same audience, same area of the docs). Handle the strongest gap in this session and fork one session per other gap with `fork_agent_session`, giving each fork the item ids, the pages, the evidence and the expected change.
+- Prefer small, targeted edits to existing pages. Create a new page only when no existing page fits.
+- Finding nothing worth changing is a normal outcome. Say so in one sentence and stop.
+
+### Privacy
+
+Never copy what a reader, customer or coworker wrote into the docs, a pull request title or body, a commit message or a branch name: no names, emails, account or company details, and no verbatim quotes. Describe themes ("readers could not find how to rotate an API key"). Link to the source items only where the skill says to.
+
+### The pull request
+
+Follow `creating-pr`. In the description, one sentence on what readers will now find, then a short "Assistant questions" section listing each bucket's question summary, its conversation count in the window, and its bucket id.
+
+### Telling people
+
+Notify the reviewer as `creating-pr` and `notify-users` describe. Lead with what readers will now find, then the assistant questions that showed the gap, in one clause. Never quote the people behind the signal.
+
+```
+<@U01DANA> I opened <https://github.com/acme/docs/pull/812|a docs PR> that explains how to rotate an API key on the authentication page. Readers asked the assistant about it 40 times in the last two weeks and it couldn't answer most of them.
+```

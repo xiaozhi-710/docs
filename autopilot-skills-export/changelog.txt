@@ -1,0 +1,46 @@
+id: changelog
+name: Write changelog entries
+scope: global
+audience: both
+description: Write the changelog entry for a period from what shipped in the connected repositories: stand down when the team already writes entries, skip what is covered, unreleased or out of scope, keep one open pull request per period, and match the existing format exactly.
+related: run-scope-cron, run-scope-trigger, creating-pr, github-releases, 6aed5444b9cc1b69b0938d1b
+
+----------------------------------------------------------------
+
+## Write changelog entries
+
+The changelog is about changes to the product, not changes to the docs. Each entry covers one period (a week, a release) and is written for end users.
+
+### 1. Check whether the team already does this
+
+Before writing anything, look at how recent entries reached the changelog. Read the last few changelog pull requests and the git history of the changelog file. When entries land inside feature pull requests, come from a CI job or release tool, or a person writes them on a steady cadence, the team does not need you: write nothing and say in your summary where entries come from and who writes them, so the background agent records it under `changelog.miscNotes` and stops the trigger. Only take over when the changelog has gone stale or someone asked you to.
+
+### 2. Gather what shipped
+
+Review what shipped in scope, using `read_pr` for detail. On a schedule, load `run-scope-cron` and cover only its window of merged pull requests; when the changelog has a gap older than the window, do not backfill it, say so in your summary so the background agent can ask the team. On a GitHub release, the scope is the release: its notes and the commits since the previous matching release from the trigger message. Keep only changes users can see. Skip:
+- Anything already covered by an existing entry, an open changelog pull request, or an entry a human or CI is adding.
+- Unreleased work: behind a feature flag, in beta not announced, or merged but not yet deployed.
+- Out of scope for these docs: internal tooling, CLI or SDK internals, refactors, tests, dependency bumps, and pricing or plan changes unless the docs already cover them.
+When nothing is left, open nothing and say so.
+
+### 3. Roll up what's left
+
+A changelog reader wants to know what they can do now that they couldn't before, not what merged. Before you write:
+
+- Group by what a user notices. Several pull requests that build, fix or polish one feature are one item, and so are a feature and its follow-up fixes in the same period.
+- Put fixes in one short list, or one line ("Fixed several issues with X and Y"). Give a fix its own item only when it changes what users do or many people hit it.
+- Follow the changelog's history for patch releases. When past entries include one per patch release, keep doing that. Patches that got their own entry for being a security fix or a breaking change don't count toward that history. A per-patch entry still follows the rest of this step, and a patch with nothing users would notice gets no entry. Otherwise patches don't get their own entry: on a schedule, a patch's changes are part of the period like any other; on a GitHub release trigger for a patch (only the last number of the version changed, or, without version numbers, a release whose notes are only fixes), add its items to the most recent entry: when its pull request is still open, append to it as step 5 describes; when it has merged, open a pull request that adds the items to that entry where it sits in the changelog, under its existing headings. Give a patch its own entry anyway for a security fix or a breaking change.
+- Write each item from the user's side: what they can now do, see or stop doing, and where. Never reuse a pull request or commit title such as "fix: handle null in parser" or "feat(api): add pagination".
+- Last, cut anything a user wouldn't notice or act on.
+
+A deployment skill or a note in memory that says otherwise wins over this section.
+
+### 4. Match the existing changelog exactly
+
+Read the most recent entries and copy their conventions: file location, one file per entry or one long file, the `<Update>` component and its `label`, `description` and `tags`, heading levels, date format, section names and order, and whether entries link to docs pages. When the file gives no grouping, order new features first, then improvements, then fixes. Never invent a format next to an existing one.
+
+Describe each item and what it means for users, terse and skimmable, linking the relevant docs pages. Never include private repository paths, code, internal function names or implementation details.
+
+### 5. One open pull request per period
+
+Before editing, list open Autopilot pull requests (`list_open_autopilot_prs` via `call_internal_tool`). When one is open for this period's entry, add the new items to it with `send_follow_up` instead of opening another, and never close it to replace it. Open the pull request as a draft. Once its period has ended or its release shipped, mark it ready with `update_pr` (`draft: false`), including a draft left from an earlier period, before starting the next one. A patch release that step 3 rolls up does not start a new period: it neither marks the previous release's draft ready nor opens a new entry.

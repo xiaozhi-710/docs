@@ -1,0 +1,11 @@
+id: 6aed5444b9cc1b69b0938d1e
+name: acedocsify: test-1
+scope: user (custom for this deployment)
+audience: runner-only
+description: Daily cron skill taken over from the Mintlify automation "test-1" (custom prompt).
+
+----------------------------------------------------------------
+
+## test-1
+
+使用已连接的 Notion 集成读取页面《Notion 基础支持》，根据页面内容在 Mintlify 当前文档空间中创建一篇测试文档。不要修改 Notion；如果无法访问，请明确列出当前可用的集成工具。

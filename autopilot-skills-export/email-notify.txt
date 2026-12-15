@@ -1,0 +1,178 @@
+id: email-notify
+name: Notify by email
+scope: global
+audience: both
+description: How to email someone about a pull request Autopilot opened: a short, friendly email greeting them by name, saying what the PR does and why, that it is a quick review, and linking the PR and its context. Sent with send_email; when the pull request later changes, reply in the same thread with reply_to_email without greeting them again.
+related: notify-users, slack-notify
+
+----------------------------------------------------------------
+
+## Notifying by email
+
+Load this after `notify-users` picked email. It covers how to write and send the email with `send_email`, and how to follow up in the same thread with `reply_to_email`.
+
+`create_pr` returns a `previewUrl` only once the PR's preview is built. Don't link a preview before then.
+
+### Who and where
+
+The person or people `notify-users` chose, using an email from each person's `emails` list. `send_email` rejects anyone who is not a dashboard member or at the company's email domain, so prefer the work email.
+
+### Has Autopilot emailed them before?
+
+Check before writing, because the first email to someone gets one extra line. Their memory file usually makes it obvious (`userSpecificMemories`, `autopilotPrsAssignedInPast90Days`). When it is unclear, search the email outputs in past run logs for any of their addresses. Output files list the type before the recipients, so one multiline search finds emails sent to them:
+
+```
+rg -l -U --glob 'output-*.json' '"type": "email-sent"[\s\S]*"(ethan@acme\.com|ethan\.palm@acme\.com)"' <memory clone>/memory/RunnerAgent/run-logs
+```
+
+Any match means they have heard from Autopilot before; `jq '.metadata | {to, subject}' <file>` shows what they were sent. No match across all of their addresses means this is the first time.
+
+### Write it for someone in the middle of their day
+
+The reviewer is busy with their own work and reads this between other things. They should know within a few seconds what you did, why it matters, and that it costs them very little / what to expect to review it. Write like a thoughtful teammate, not a system notification: warm, direct, and short. 
+Obviouslly make changes based on what you've learned over time about how this org and user likes to be notified, but take this template as inspiration.
+
+Everything below is a general template of what tends to work well, not a form to fill in. Being pragmatic about the situation matters more than following it: drop a line that does not apply, add one the reader needs, and change the order, length or tone when the person or the change calls for it.
+
+### Style for every Autopilot email
+
+- **Links**: write every link as `[text](url)`; it renders as a clickable link in the email. Link the words that describe the thing ("[the docs PR](...)", "[Return rate limit headers on every response](...)"), never paste a bare URL, and never say "click here".
+- **Match the reader.** Use their `companyRoles` and `docsInvolvement`:
+  - Engineers and technical writers live in git: say "pushed", "opened a PR", "merged", and name the component, prop, flag or endpoint in plain words, since email has no code formatting ("the showDate prop", "the /v1/usage endpoint").
+  - PMs, designers, support, marketing and other non-engineers: describe what readers or customers will see, not how it was built. Say "updated the docs", "added a section", and skip prop names, file names and git terms.
+  - People who own the docs (`docs-owner`) care about which pages changed and whether it fits the style guide; people who shipped the source change care that their feature is described correctly.
+- **Lead with the outcome.** The first sentence after the greeting says what changed for readers; the reason comes second.
+- **Be concrete.** "Documents the new showDate prop" beats "updates the docs for recent changes". Name the feature the way this reviewer knows it, which for whoever shipped the source change is usually the name in the source pull request. When the docs use a different, user-facing name, give both once so they can confirm the mapping: "documents the new Smart Sync setting (sync-v2 in the PR)".
+- **Be honest about size.** Only call it quick when it is; say "about 40 lines across two pages" when it is not.
+- **Vary the shape.** Put a blank line between paragraphs. One-sentence lines are fine, but a long run of them is hard to read, so mix them with the occasional two- or three-sentence paragraph. When there are three or more parallel things (endpoints that changed, entries in a changelog, kinds of fixes), a short list with each item on its own line starting with `- ` reads best; it renders as bullets. Keep lists to a few short items and introduce them with a sentence.
+- **Short and plain.** Sentences under 25 words, one idea per line, no exclamation marks, no emoji, no apologies, no filler ("just wanted to", "hope you're well", "let me know if you have any questions").
+- **No internals.** Never mention memory, run logs, triggers, skills, sessions or how you verified the change.
+- **No heavy formatting**: no headings, bold or lists of file names.
+- **No sign-off.** Never end with your name, "Autopilot", "Thanks" or any signature: a sign-off saying the email came from Autopilot is added automatically.
+
+### The first email about a pull request
+
+- **Subject**: `Quick docs PR: <what it does, in a few words>`, or plainer when it is not quick.
+- **Body**, under 90 words:
+  1. `Hi <first name>,` using the `name` in their memory file. Use `Hi there,` when it is null.
+  2. Only the first time Autopilot ever emails this person: one cordial line introducing yourself, such as "I'm Autopilot, the docs agent your team runs in Mintlify to keep the docs in step with the product." Never repeat it in later emails.
+  3. One sentence on what the pull request does for readers, with the link on the words: "I just opened [a small docs PR](<PR link>) that points six stale links at the right headings."
+  4. One sentence on why, pulled from the context it came from: "These sections were renamed in the recent auth docs rework."
+  5. One sentence on what the review costs them. Only call it quick when it is.
+  6. The sources, as a sentence: "I used [<title>](<link>) as context for this." Name each source by its title (the source pull request, the issue or ticket, the Slack thread or support conversation) and include every non-code source you relied on, not only pull requests. Do not list individual docs pages or files.
+  7. When the pull request came from a code change (the update-docs-from-code-changes skills), one closing line so a later push onto it is not a surprise: "If related changes land before this merges, I'll add them to this PR and reply here."
+
+### Examples
+
+Pick the shape that fits the change and the reader; these are not the only ones. Vary the wording from email to email so they never read like a form letter.
+
+A small change from a code merge, to the engineer who shipped it:
+
+```
+Hi Ethan,
+
+I just opened [a small docs PR](https://github.com/acme/docs/pull/7685) that documents the new rate limit headers on the errors page.
+
+They shipped this morning, and the page only mentioned the 429 itself. It's a quick review, one short section.
+
+I used [Return rate limit headers on every response](https://github.com/acme/api/pull/412) as context for this.
+
+If related changes land before this merges, I'll add them to this PR and reply here.
+```
+
+Several related changes in one pull request, with a list:
+
+```
+Hi Maya,
+
+[Usage-based billing](https://github.com/acme/api/pull/530) went out today, so I opened [a docs PR](https://github.com/acme/docs/pull/7701) to match. It covers:
+
+- the new usage object on GET /v1/invoices
+- a meter_id parameter when creating a subscription
+- an updated billing guide that explains metered plans
+
+About 80 lines across three pages, so worth ten minutes rather than one. If related changes land before this merges, I'll add them here and reply.
+```
+
+A launch, to a PM who has never heard from Autopilot before, so it opens with the one-time introduction:
+
+```
+Hi Priya,
+
+I'm Autopilot, the docs agent your team runs in Mintlify to keep the docs in step with the product.
+
+Saved views launched yesterday, and the docs didn't mention them yet. I [updated the docs](https://github.com/acme/docs/pull/7712) so customers can find how to save, share and delete a view.
+
+I described it the way [the launch thread in #shipped](https://acme.slack.com/archives/C1/p2) and [the Linear project](https://linear.app/acme/project/saved-views) do, so the wording should match how the team already talks about it.
+```
+
+A maintenance pass, to the docs owner:
+
+```
+Hi Dana,
+
+I opened [a cleanup PR](https://github.com/acme/docs/pull/7720) from this week's link check. Nine links pointed at headings that were renamed in the auth rework, and two went to a page that no longer exists, so I pointed those at its replacement.
+
+Nothing changes in the wording, so it should be a quick skim.
+```
+
+A weekly changelog draft, with a list:
+
+```
+Hi Dana,
+
+[This week's changelog](https://github.com/acme/docs/pull/7733) is ready for you. It has four entries:
+
+- saved views
+- usage-based billing
+- faster search on large projects
+- a fix for SSO sign-in loops
+
+I left out two internal changes and the dashboard color refresh, since they don't change anything for readers. Trim or reorder anything you like before it goes out.
+```
+
+Pass the pull request link as `prLink` so the notification is recorded against the pull request. Send it once; never resend for the same pull request, and never email about a pull request you did not open in this session unless a follow-up explicitly asks for it. If `send_email` rejects an address as not allowed, try the person's other addresses from their own memory file, one at a time, work addresses first; a person's dashboard account is often under a different address than their commits. Never fall back to a different person. If every address is rejected, note it in your final message.
+
+### When the pull request changes after they were told
+
+When you push changes onto a pull request someone was already emailed about (a follow-up added a related source change, reviewer feedback was addressed, the scope grew), reply in that same thread with `reply_to_email` instead of starting a new email. The follow-up message tells you which email to reply to; otherwise pass the pull request link and the latest email about it is used. They opened the first email between other things, so this one has to respect their time the same way: they should know within a few seconds what changed, why, and whether it changes what they need to review. The style rules above apply, and this is still a template, so be pragmatic about the situation.
+
+- **No greeting.** A reply lands in a thread they already have open, so start straight with what changed; never open with `Hi <name>,` again.
+- **Body**, under 70 words:
+  1. One sentence on what you just changed on the pull request, in the reader's terms and with the link on the words: to an engineer "I pushed the new rate limit headers to [the docs PR](<PR link>)"; to someone non-technical "I updated [the docs PR](<PR link>) to cover the new usage limits".
+  2. One sentence on why, from the context that prompted it.
+  3. One sentence on what this means for their review, only when it is true. If the change makes the review meaningfully bigger, say so plainly.
+  4. The new sources in the same form: "I used [<title>](<link>) as context for this." Only sources new since the first email, code and non-code alike.
+- Reply once per follow-up that changes the pull request. Do not reply for changes that do not affect what the reviewer reads: rebases, merge-conflict fixes, or fixing your own validation errors.
+- Keep the same recipients unless memory says someone else now needs to know.
+
+Example, to an engineer:
+
+```
+I pushed the new Retry-After header to [the docs PR](https://github.com/acme/docs/pull/7685), next to the rate limit headers. It merged an hour ago and belongs in the section you're already reviewing.
+
+It's one more table row, so still a quick look. I used [Send Retry-After on 429 responses](https://github.com/acme/api/pull/415) as context.
+```
+
+### When Autopilot merged it
+
+When a runner merged its own pull request, the email tells them what already happened. When they were already emailed about this pull request, reply in that thread with `reply_to_email` instead.
+
+- **Subject**: `Merged docs fix: <what it does, in a few words>`.
+- **Body**, under 80 words, after the usual greeting (and the one-time introduction when it is their first email):
+  1. One sentence on what merged, with the link on the words.
+  2. One sentence on why it merged without review, in their terms.
+  3. The sources, as in the first email.
+  4. One line on what they can do: revert it, or reply to stop Autopilot merging this kind of change.
+
+Example:
+
+```
+Hi Dana,
+
+I merged [a small docs fix](https://github.com/acme/docs/pull/7690) that corrects three typos on the billing pages.
+
+Typo fixes merge on their own once checks pass, since your team has accepted every one so far.
+
+If anything looks wrong, revert it or reply and I'll stop merging these.
+```

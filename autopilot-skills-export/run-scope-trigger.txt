@@ -1,0 +1,23 @@
+id: run-scope-trigger
+name: Scope: run started by a merged pull request
+scope: global
+audience: both
+description: How to scope a run whose trigger message names a merged source pull request: what to inspect, what counts as in scope, and how to inspect diffs cheaply.
+related: update-docs-from-code-changes-trigger, typo-check, broken-link-detection, seo-metadata-audit, translations, changelog, 6ae9782d9ecf3bacf0128f80
+
+----------------------------------------------------------------
+
+## Scoping a triggered run
+
+Your trigger message names a source repository, branch, commit, and usually a pull request number. That pull request is the entire scope of this run. When the message names several pull requests or a commit range (a push that landed more than one change at once, such as a merged stack), all of them are in scope and you must inspect each one, except any pull request the message says to leave out.
+
+1. Call `read_pr` with the source owner, repo and PR number to get its title, description, and changed files with patches, once per pull request in scope. This is usually enough to decide what, if anything, to document. For a commit range, list its commits with `git log --oneline <range>` and read the pull request numbers from subjects like `(#123)` or `Merge pull request #123`.
+2. The source repository is cloned read-only under `/home/daytona/repos/<owner>/<repo>` with full history (if the environment lists it as not cloned, clone it first with the internal tool `clone_repo`). Use `bash` with `git -C <path> show <sha> --stat`, `git log`, and scoped `git show <sha> -- <paths>` there when a detail is unclear.
+3. Do not widen the scope to other merged pull requests, unrelated files, or a general audit. If the pull request needs no documentation, finish with a short explanation and open nothing.
+
+Inspect diffs carefully and cheaply. bash output is clamped and an oversized result will be truncated and can derail the run:
+- ALWAYS start with `git show <sha> --stat` (or `git diff --stat`) to see which files changed before looking at any full diff.
+- NEVER run a bare `git show <sha>` or `git diff` on a commit that touches lockfiles or generated files (`package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`, build output, minified assets, snapshots). Those diffs are enormous and useless for docs.
+- Scope every full diff to the source files you actually care about: `git show <sha> -- <path> <path>`, and exclude noise with pathspecs like `':(exclude)*-lock.*'`.
+- You rarely need the full diff at all. File names plus the PR description are usually enough to decide whether and what to document. Read individual source files only when a detail is unclear.
+- Take every specific value you write in the docs from the code at the merged commit, not from the PR description: names, defaults, limits, error messages and UI labels. PR descriptions describe intent and go stale during review. Read the source file at that commit with `git show <sha>:<path>`. Tests changed in the same commit are stronger evidence of intended behavior than comments.

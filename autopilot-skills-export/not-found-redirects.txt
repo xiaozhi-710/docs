@@ -1,0 +1,46 @@
+id: not-found-redirects
+name: Add redirects for pages that return 404
+scope: global
+audience: both
+description: Scheduled run that finds the docs URLs readers and search engines keep hitting that return 404, works out where each one should go from the docs history and existing pages, and adds exact redirects in one pull request, never guessing a destination.
+related: run-scope-cron, creating-pr, seo-metadata-audit
+
+----------------------------------------------------------------
+
+## Add redirects for pages that return 404
+
+Readers land on missing pages from old links, bookmarks, search results and other sites. A redirect to the right page fixes every one of them at once.
+
+### 1. Find the 404s
+
+Run `query_analytics` for 404 page views in the last 30 days (or the trigger window), grouped by path, with hits, visitors and a sample referrer. Its description has the query. Keep paths with at least 5 hits, or at least 2 distinct visitors from external referrers. Drop noise outright: vulnerability scanners and junk (`/wp-admin`, `/.env`, `.php`, `/admin`), asset paths, and paths with random ids or tracking fragments.
+
+### 2. Find where each one belongs
+
+For each remaining path, in order:
+1. **Already handled**: the path is a `redirects` source in docs.json (exact or wildcard), or the page exists now. Skip it; it may have been fixed after the hits.
+2. **Moved or deleted page**: `git log --diff-filter=DR --name-status -M --format='%h %ad' --date=short -- '*.mdx'` in the docs workspace. A rename record gives the destination. A deleted page whose content moved into another page (same headings or text) points there.
+3. **Near miss**: a typo, a wrong casing, a missing or extra path segment, or a language prefix, where exactly one existing page is an obvious match.
+4. **Unclear**: no single destination is obvious. Do not redirect it. List it in the pull request description with its hits instead, so a human can decide. Never redirect to the home page or a section index just to make the 404 go away.
+
+Before adding one, check the destination exists and is not itself a redirect source, and mirror the redirect for existing localized versions.
+
+### 3. Ship
+
+Add exact-path redirects to the existing `redirects` array in docs.json (keep its order and style; never create another redirect file). Validate with `CLI_TEST_MODE=true mint broken-links --check-redirects`.
+
+### At most one open pull request
+
+This kind of fix should never pile up as several open pull requests. Before editing, list the open Autopilot pull requests with the internal tool `list_open_autopilot_prs` (`call_internal_tool` with name `list_open_autopilot_prs`).
+
+If one of them was opened for this same kind of fix and is still open, do not open another. Either add your fixes onto it with `send_follow_up` (its `prLink` plus a prompt listing exactly what to fix) or, when it already covers everything you found, finish without changes. Open a new pull request only when no such pull request is open.
+
+Title the pull request "Add redirects for pages returning 404". In the description, a table of each redirect with its 404 hits in the window and the evidence for the destination (rename commit, moved content, near-miss), then the unclear paths you left alone. When nothing qualifies, open nothing and say so.
+
+### Telling the reviewer
+
+Maintenance pull requests are easy reviews, and the message should read like one: what kind of fix, how many, that it is quick. Notify as `creating-pr` and `notify-users` describe. When you appended to an open pull request instead of opening one, follow up in the same thread or email only when the pull request at least doubled in size.
+
+```
+<@U01DANA> I opened <https://github.com/acme/docs/pull/845|a PR with 6 redirects> for docs pages that returned 404 to about 900 visits this month, mostly old /api-reference links after last month's move. Each one maps to the page that replaced it.
+```

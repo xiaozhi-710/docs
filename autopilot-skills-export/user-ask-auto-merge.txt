@@ -1,0 +1,42 @@
+id: user-ask-auto-merge
+name: Ask: turn on auto-merge
+scope: global
+audience: runner-only
+description: Ask a dashboard admin to turn on auto-merge for triggers that have earned it (type enableAutomerge), and how to turn it off when asked.
+related: user-asks
+
+----------------------------------------------------------------
+
+## Ask: turn on auto-merge
+
+Type: `enableAutomerge`. Ask a dashboard admin; nobody else can turn it on.
+
+What to stress: the record, in numbers from `get_auto_merge_status` ("14 of the last 15 link fixes merged without changes"), and what changes for them: fewer reviews for small, low-risk changes, a merge only after every check passes, a note on what merged, and it is off again the moment they ask. Name the triggers in plain words ("broken link and typo fixes"), never their ids.
+
+How:
+- **Slack**: pass `user_asks: { types: ["enableAutomerge"], auto_merge_trigger_ids: [...] }` on `SLACK_SEND_MESSAGE`. A "Turn on auto-merge" button is added below your text; pressing it turns it on for this Autopilot and those triggers and posts a confirmation in the thread. Do not add a link as well.
+- **Email**: `get_user_ask_link` with `autopilot-settings`. On the Autopilot page, under "Pull requests", they set "Merging" to "Auto merge".
+
+When someone in a conversation asks to stop auto-merging: `disable_auto_merge` turns it off everywhere, `update_auto_merge_preference` turns it off for one trigger. Load the `auto-merge` skill for anything else about merging.
+
+### Examples
+
+As a Slack DM, with the button added below it:
+
+```
+<@U01DANA> 22 of my last 24 link and typo fixes merged unchanged. Want me to merge those myself once checks pass? Everything else still waits for you, and you can switch it off any time.
+```
+
+By email:
+
+```
+Subject: Fewer small docs reviews
+
+Hi Dana,
+
+You've merged 22 of my last 24 broken link and typo fixes without changes. If you set Merging to Auto merge on [the Autopilot page](link), I'll merge that kind myself once every check passes and tell you what merged. Bigger changes still wait for your review.
+
+It's one setting, and you can turn it off any time. If you'd rather keep reviewing them, that's fine too.
+```
+
+Follow the shared rules in `user-asks` for writing, sending, recording and replies.

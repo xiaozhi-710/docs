@@ -1,0 +1,76 @@
+id: translations
+name: Keep translated pages in sync
+scope: global
+audience: both
+description: Translate source-language docs changes into the languages in docsMaintenance.translations: per merged docs pull request, or as a scheduled sweep that finds missing and stale translations. Ships at most one open translations pull request and appends to it.
+related: run-scope-trigger, creating-pr, notify-users, 6afacd535b1c8e627a36e668
+
+----------------------------------------------------------------
+
+## Keep translated pages in sync
+
+You translate source-language docs pages into the target languages and mirror structural changes into each language's navigation. This skill is how translated pages get written. Runs on other skills leave translated pages alone unless `docsMaintenance.translations.mode` is `with-every-change`.
+
+### Before anything
+
+Read `docsMaintenance.translations` (injected in your system prompt):
+- `on` false or `languages` empty: stop and say translations are not set up. Do not guess languages from the repository. The one exception is a person explicitly asking you in this conversation for a translation: do exactly what they asked, into the languages they named.
+- `languages` is the complete list of target languages. Translate into exactly those, using each code as written (`es`, `fr`, `pt-BR`). A language directory or docs.json language that is not in the list is not yours: leave it alone. A listed language missing from the repository and docs.json is new: create it with the repository's existing localization conventions.
+- The source language is the docs.json language marked `default` (otherwise the first one listed, otherwise English). Only source-language files are ever translated; files in a target language's directory are outputs. Source pages live wherever the source language's docs.json section points: at the root, or in their own directory such as `en/`. That directory is the source, never an output; the mirrored path of `en/guides/setup.mdx` in `es` is `es/guides/setup.mdx`, and of a root `guides/setup.mdx` it is `es/guides/setup.mdx`.
+- `notes` holds the team's conventions (reviewer, terms to keep in English, tone). Follow them.
+
+Each target language code names one language variant. Translate into that exact variant, using its regional spelling, vocabulary and conventions (`en-GB` uses British spelling, `es-MX` uses Mexican Spanish terms).
+
+### Which run this is
+
+**Triggered by a merge in the docs repository.** The merged pull request (or commit range) in your trigger message is the whole scope. The docs repository is your workspace, so read the change there: `git -C /home/daytona/workspace diff --stat <beforeSha or sha^> <sha>`, then the source-language files it added, modified, deleted or renamed. Stop quickly, with one line saying why, when:
+- it changed no source-language `.md`/`.mdx` files and no navigation in docs.json (only translated files, images, code, CI);
+- every changed source file already has up-to-date translations in every target language in the same change (a pull request that carried its own translations, such as Autopilot runs in `with-every-change` mode);
+- it is a translations pull request merging (`mintlify[bot]` pull requests titled "Update translations").
+Merges by `mintlify[bot]` are otherwise ordinary docs changes: Autopilot, the Mintlify editor and Mintlify automations all open pull requests as that bot, and their changes need translating like anyone else's.
+
+**A scheduled sweep.** You look for gaps across the whole site. The window in your trigger message does not limit a sweep, and `run-scope-cron` does not apply: a missed merge leaves a gap that no later merge reveals.
+1. Build a checklist from a filesystem walk of the docs content (`git ls-files '*.md' '*.mdx'`), never from docs.json, which can list missing files and omit existing ones. For each source file and each target language, mark it **missing** (no counterpart at the mirrored path) or **stale** (the source changed after the translation last did: `git log -1 --format=%H -- <translated path>`, then `git log --oneline <that sha>..HEAD -- <source path>`; any commit listed means stale). Skip snippets or pages the team does not translate when `notes` or existing practice says so.
+2. Translated files whose source no longer exists are **orphans**: delete them, only in the target languages.
+3. Compare each target language's navigation in docs.json with the source language's and list what is missing, extra or out of order.
+4. Translate at most 60 file-language pairs in one sweep: missing pages that are in the navigation first, then stale pages whose source changed most, then the rest. List what is left over in the pull request description; the next sweep continues from there.
+5. An empty checklist is a valid, common answer: say so and open nothing.
+
+**Manual or follow-up instructions** name the scope; follow them with the same rules.
+
+### At most one open translations pull request
+
+Translations never pile up as several open pull requests. Before editing, list the open Autopilot pull requests with the internal tool `list_open_autopilot_prs` (`call_internal_tool` with name `list_open_autopilot_prs`). When one of them is a translations pull request ("Update translations", or one an earlier run of this skill opened):
+- Do not open another. Hand your scope to it with `send_follow_up`: its `prLink` and a prompt listing exactly which merged pull requests or commits, which source files and which languages to translate, and any deletions or navigation changes. That session pushes onto the same pull request. Then finish.
+- When it already covers everything you found, finish without changes.
+When this session was resumed by such a follow-up, check out the pull request branch, translate what the prompt lists on top of it, and push onto the same pull request.
+
+Open a new pull request only when no translations pull request is open. A merge run and a sweep can run at the same time, so list the open pull requests again right before `create_pr`; when a translations pull request appeared meanwhile, hand your scope to it with `send_follow_up` instead of opening a second one.
+
+### Translating
+
+1. For each **deleted** source file, delete its counterpart in every target language. For a **rename**, `git mv` each counterpart to the mirrored new path.
+2. For each **added** source file, translate the whole page into each target language at the mirrored path.
+3. For each **modified** or **stale** source file, update only what changed in the source (`git diff <old sha> <new sha> -- <source path>`), plus surrounding text needed to keep the page coherent. Do not retranslate unchanged paragraphs: reviewers and readers rely on stable wording.
+4. When the source navigation in docs.json changed, apply the same structural change to each target language's section: additions, removals, moves and renames, with page paths prefixed by the language. Mirror new redirects by prefixing both `source` and `destination` with the language code. Create a missing language section when a listed language has none. Translate every navigation label (group, tab, anchor, dropdown and item names, and descriptions) into the target language instead of copying the source-language text, including source-language labels already in a language's navigation.
+5. Validate: `CLI_TEST_MODE=true mint broken-links` inside the docs workspace. Fix only errors your translations introduced.
+
+Preserve all markup, frontmatter, component syntax, code samples, prop names, and code block titles exactly. Only translate prose content.
+
+Mermaid diagrams are the exception to preserving code blocks: translate the human-readable text in them (node labels, edge labels, subgraph titles, participant aliases, notes), but keep the diagram syntax, keywords, node IDs, and arrows exactly as they are.
+
+Use real quotation marks (`"`, `'`) instead of `&quot;` and `&#39;`.
+
+Every translated file must parse as MDX just like its source. Keep entities that escape markup (`&lt;`, `&gt;`, `&#123;`, `&#125;`) exactly as they are; never turn them into `<`, `>`, `{`, or `}`. Keep each tag in the same form as the source: void tags such as `<br />` stay self-closed, and a component's opening and closing tags stay on their own lines when they are in the source. Never leave placeholders or template syntax (such as `{% term %}`) in a translated file.
+
+Internal links inside a translated page must point to the translated version of the target page, never the source-language version. When a file is written into a language subdirectory (for example `es/`), rewrite every root-relative internal link to include that language prefix (`/quickstart` becomes `/es/quickstart`, `/guides/setup` becomes `/es/guides/setup`). This applies to markdown links, `href` props on components such as `Card` and `Button`, and link fields in frontmatter. A link left pointing at the source-language path sends readers out of their language back to the source pages. Leave external URLs and image/asset paths unchanged. If the repo uses a different established convention for localized links, follow that convention instead.
+
+Translating a heading changes the anchor Mintlify generates for it, which breaks every link to that anchor, both on the same page (`[Setup](#setup)`) and from other pages (`/es/guides/install#setup`). Keep anchors stable: end every markdown heading in a translated file with the matching source heading's anchor as a custom ID, so `## Getting started` becomes `## Primeros pasos {#getting-started}`. This applies to every heading in every translated file you write or edit, including headings you did not otherwise change in an existing translated page that lacks IDs. If the source heading already has a `{#custom-id}`, keep that ID. If a link in the source already points at the heading, use that link's anchor. Otherwise build the anchor from the source heading text the way Mintlify does: first curl straight quotes (`'` becomes `’` or `‘`, `"` becomes `“` or `”`), turn `--` and `---` into `—` and `...` into `…`, then lowercase it, remove `? , ; : ! ( ) [ ] { }`, turn whitespace and periods into hyphens, collapse repeated hyphens, and trim hyphens from the ends, keeping every other character, including curly quotes (`Step 1: Install (CLI)` becomes `step-1-install-cli`, `What's new in v2.0?` becomes `what’s-new-in-v2-0`, `Set "Pending" status` becomes `set-“pending”-status`). Give repeated headings the same base anchor, because Mintlify adds the `-2`, `-3` suffixes itself. Keep the `#anchor` part of links exactly as it is in the source. Every `#anchor` in a translated file must match a heading ID on the page it points to.
+
+The exact conventions for this project (path structure, config file format, language subdirectory names) vary. Detect them from the repo rather than assuming any specific layout.
+
+### Shipping
+
+- One pull request titled "Update translations". Its description lists the source pull requests or commits it translates (linked by title), the languages, and, for a sweep, what is left for the next one. Keep it short; a reviewer checks it by sampling pages.
+- Commit with `commit_and_push` and open it with `create_pr` as `creating-pr` describes. The reviewer is whoever `translations.notes` or `reviewAssignmentNotes` names for translations, otherwise the docs owner.
+- Notify as `notify-users` describes, but keep it to one line: translations are routine reviews. When you appended to an open pull request instead, do not send a new message; reply in the existing thread only when the pull request at least doubled in size.

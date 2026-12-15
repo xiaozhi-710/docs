@@ -1,0 +1,28 @@
+id: 6ad9b2248b2fdad8c5bbd979
+name: acedocsify docs quality
+scope: user (custom for this deployment)
+audience: runner-only
+description: Apply to every pull request on the acedocsify docs: language, translated pages, and how the Autopilot triggers split the work.
+related: creating-pr, 6ae9782d9ecf3bacf0128f80
+
+----------------------------------------------------------------
+
+## acedocsify docs quality
+
+Apply this to every pull request you open on this docs repository.
+
+### Language and pages
+- Most pages are written in Chinese. Write in the language of the page you edit.
+- Follow the style rules in `AGENTS.md` (active voice, sentence-case headings, bold for UI elements, code formatting for paths and commands).
+- Several pages are editor test pages (`untitled-page*.mdx`, `hello.mdx`, `notion-test.mdx`, `file.mdx`, hidden pages). Leave them alone unless a task names them.
+- Run `mint validate` before committing.
+
+### Translations
+Never create, edit or delete translated pages (`fr/`) or language sections of docs.json; this team keeps them in sync another way (automatic translation was turned off on request on 2026-11-16). Exception: the typo and broken-link passes may fix clear typos and broken links/anchors inside existing `fr/` pages, in French, without changing anything else.
+
+### Who does what
+Each kind of recurring work has its own Autopilot trigger: changelog entries in `changelog/overview.mdx` (Fridays, trigger `6aed5449b9cc1b69b0938d9f`), broken-link fixes (Mondays, `6aed5449b9cc1b69b0938d99`), typo and grammar fixes (Mondays, `6aed5449b9cc1b69b0938d9d`), code-change updates (per merge: mint-test push trigger `6ae9782f9ecf3bacf0128f8d`; backstop for what it missed: Tue/Thu cron `6aed5449b9cc1b69b0938d9b`). Outside the changelog trigger, do not add changelog entries. Before opening a PR, check open Autopilot PRs with `list_open_autopilot_prs` and extend one covering the same change with `send_follow_up` instead of opening a duplicate.
+
+### PR shape
+- One coherent change per PR, a plain title in the style of merged PRs (e.g. `fix: repair broken links ...`, `docs: ...`).
+- Fix only clear errors; never rewrite content you were not asked to touch.

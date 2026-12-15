@@ -1,0 +1,27 @@
+id: catalog-assets
+name: Catalog changed images
+scope: global
+audience: both
+description: Runs on an assetsUpdated trigger: record what each added or changed product screenshot shows and which code renders it, and drop metadata for deleted images. Memory only, no pull request.
+related: update-docs-from-code-changes-trigger, update-docs-from-code-changes-cron, screenshots-cold-start
+
+----------------------------------------------------------------
+
+## Catalog changed images
+
+Someone added, changed or deleted images in the docs. Keep `memory/screenshots/images/` in step, so the next product change that makes one of these screenshots stale gets caught. This run writes memory only: no pull request, no notification.
+
+For each image in `assets`:
+
+1. **Deleted.** Find the `<slug>.json` whose `imagePath` or a `variants[].imagePath` is that path. Drop the matching variant, pointing `imagePath` at a remaining one when it was the deleted path. Remove the file when no variant is left or it had none.
+2. **Not a product screenshot** (logo, icon, diagram, stock photo, third-party UI): skip it. Look at it with `read_image` when the path and alt text do not make it obvious.
+3. **Already recorded** with `lastCapturedAt` at or after this push (Autopilot just captured it): skip it.
+4. **Added or modified.** Write or update `<slug>.json`:
+   - `pages`: every page that embeds it (`git grep -l <file name>` over the docs), with a `selector` for each embed as the schema describes.
+   - `description`: what the screen shows and its visible labels, from looking at the image with `read_image` and the text around it on the page.
+   - `relatedFiles` and `relatedDirs`: search the source repositories for those labels and the page's breadcrumb names to find the routes and components that render the screen. Use a directory only when everything in it belongs to this screen, and never list shared seed data, layout, style or component-library files every screen imports. Leave both `[]` only when nothing matches, and say so in your summary.
+   - `ignore: true` with an `ignoreReason` for a screenshot that should never follow the product (a mockup, a deliberately old version).
+   - `variants`: when the page pairs this image with a dark (or light) twin, one entry per color scheme with its `imagePath`; otherwise `[]`. Keep each existing variant's `transforms`; only a variant this file did not have gets `transforms: []`. Keep one file per pair. When both images have their own `<slug>.json`, keep the one with a `capture` or non-empty `transforms` (else the light one), move the other's `pages`, `relatedFiles`, `relatedDirs`, `capture` and `transforms` (onto its variant) into it, and delete the other.
+   - `url` when the route is clear, `jobId` as this session's id, `lastCheckedAt` and `lastCheckedSha` as now and the source repository's current commit. Keep `capture`, `script` and an existing `ignore` unchanged; `capture` is `null` only for an image cataloged for the first time.
+
+Push memory once at the end, and finish with one line per image saying what you recorded or why you skipped it.

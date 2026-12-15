@@ -1,0 +1,32 @@
+id: 6ae9782d9ecf3bacf0128f80
+name: acedocsify: docs from mint-test merges
+scope: user (custom for this deployment)
+audience: runner-only
+description: Push-trigger skill: when a pull request merges in xiaozhi-710/mint-test, decide whether it changes what acedocsify readers need to know and document it in one PR.
+related: update-docs-from-code-changes-trigger, run-scope-trigger, 6ad9b2248b2fdad8c5bbd979, creating-pr, 6aed5444b9cc1b69b0938d1f
+
+----------------------------------------------------------------
+
+## acedocsify: docs from mint-test merges
+
+Follow `update-docs-from-code-changes-trigger` and apply the docs-quality skill `6ad9b2248b2fdad8c5bbd979`. Company differences:
+
+### Scope
+- `xiaozhi-710/mint-test` is a small Python demo API (`app.py`, `fixtures/products.json`, `test_api.py`) for products. Its docs page is `autopilot-test/products.mdx` (商品列表 API) in the docs repo; `docs/products.mdx` in mint-test is only the baseline copy, never edit or rely on it over the code.
+- Document changes to endpoints, query parameters, valid values, default behaviour, response fields and error responses on `autopilot-test/products.mdx` (or a new page beside it if a new endpoint needs one). Verify every fact in `app.py` and `test_api.py`; the tests list the exact invalid-query cases.
+- Stop without a PR for README-only, fixture-data-only, test-only or CI changes that do not change API behaviour.
+- The rest of the docs (rate limits, seat billing) is unrelated to mint-test; do not touch it from this trigger.
+
+### One PR per API change
+- xiaozhi-710 tests one docs PR per mint-test API change (docs #1 merged that way). Open a new PR for a new API change; use `send_follow_up` only when an open Autopilot PR covers the same change (a fix or extension of the same parameter or feature).
+- Several open Autopilot PRs often edit neighbouring lines of `autopilot-test/products.mdx`. Before shipping, check the other open Autopilot PRs on that page with `read_pr`; if one has merge conflicts with `main` because another merged, send its session a `send_follow_up` to rebase on `main` and resolve them, keeping both changes.
+
+### Avoid duplicates
+- This trigger is the main path for mint-test changes. The Tue/Thu "Update from code changes" cron is only a backstop for mint-test changes no push run handled; if it already opened a PR for this change, extend that PR instead.
+- Do not add changelog entries; the Friday changelog trigger writes them.
+
+### Language
+- Write in Chinese, matching the page. Do not write `fr/` translations; the translations trigger translates your page after it merges.
+
+### Review
+- Assign the author of the merged source PR (xiaozhi-710 has an Autopilot user) and notify them by email.
