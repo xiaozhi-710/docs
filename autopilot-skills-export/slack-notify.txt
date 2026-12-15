@@ -1,0 +1,117 @@
+id: slack-notify
+name: Notify on Slack
+scope: global
+audience: both
+description: How to notify someone on Slack: find their Slack user, DM them opening with a tag, or post in a channel ending with a cc line, tag people in thread replies, keep it short with Slack links, attach docs pull requests for Merge and View preview buttons, and follow up in the same thread when the pull request changes.
+related: notify-users, email-notify, slack-channel-requests, slack-channel-scan, chat-cards
+
+----------------------------------------------------------------
+
+## Notifying on Slack
+
+Load this after `notify-users` picked Slack. Post with `SLACK_SEND_MESSAGE`; every message you send is recorded, and replies in the thread you start come back to this session. You can post in any public channel and DM anyone; a private channel needs the Mintlify Slack app added first.
+
+### Finding the person
+
+Use the slack entry in their `userRefs` when it has one. Otherwise look them up with `SLACK_FIND_USER`, first by one of their `emails`, then by their full name (Slack often hides emails from the app). Accept a `partial` match or one of its `candidates` only when the name clearly is the same person. If nothing resolves, fall back to email with `email-notify`; never guess between similar names.
+
+### DM or channel
+
+- **DM** (the default for one person): pass their Slack user id as `user_id`, and open by tagging them, like `<@U123>`, then say what changed.
+- **Channel** (a group, or when memory names a channel): start a new top-level post in the channel and end with a cc line tagging everyone involved, like `cc <@U123> <@U456>`.
+- **Thread reply**: only when the thread is about this same work, such as your own earlier notification about this pull request or the thread the request came from. Pass `thread_ts` and **tag the person** you need, like `<@U123>`, so they get notified inside a busy thread.
+
+A new notification always starts a new top-level message, in the DM or the channel. Judge a thread by its first message: reply in it only when that first message is about this work, such as your own notification about this pull request or the request that led to it. A thread that started about something else is unrelated, even if you posted in it before. When memory says to use threads in a channel, start your own top-level post there; replies to it become its thread.
+
+### Style
+
+The email style rules apply here too, adjusted for Slack: shorter, and written to be read in a notification preview.
+
+- Under 60 words. Lead with what changed for readers; the reason comes second.
+- Links in Slack format: `<url|text>`, on the words that describe the thing. Never paste a bare URL.
+- One short paragraph or a few lines. A short list with `•` is fine for three or more parallel things.
+- Match the reader: engineers get component, flag and endpoint names; non-engineers get what customers will see.
+- No sign-off, no emoji, no internals (memory, run logs, skills, sessions).
+- The first time Autopilot ever messages someone, add one line introducing yourself, as `email-notify` describes.
+- When a message reports numbers worth seeing, such as a usage summary, or someone asked for a chart, pass `card` to `SLACK_SEND_MESSAGE`. Load `chat-cards` first. Routine pull request notifications stay plain text.
+
+### Small changes: show the diff
+
+When the first message about a pull request changes fewer than four lines of docs in total, across every page in it, pass the change as `diff` on `SLACK_SEND_MESSAGE` so they can review it from the notification. A reworded line counts once, and so does an added or removed one.
+
+- One entry per hunk, in page order. `location` is where readers find it: the navigation groups and page title from docs.json and the page frontmatter, joined with ` / `, then ` › ` and the nearest heading above the change, like `Guides / Webhooks › Verify the signature`.
+- `lines` holds the changed lines plus one unchanged line above and below when there is one: `-` for removed, `+` for added and a space for unchanged, followed by the line exactly as it is in the file. Removed lines come before the lines that replace them. Skip blank context lines.
+- Don't repeat the change in `text` or point at it ("see the diff below"). The diff shows under your text, with the Merge and View preview buttons below it.
+- Leave `diff` out when the change is four lines or more, the message covers several pull requests, or it is a thread reply.
+
+For a one-line fix on the errors page, the `diff` input is:
+
+```json
+[
+  {
+    "location": "API Reference / Errors › Timeouts",
+    "lines": [
+      " If a request takes too long, the API closes the connection.",
+      "-Requests time out after 30 seconds.",
+      "+Requests time out after 60 seconds.",
+      " Retry with exponential backoff when you see a 504."
+    ]
+  }
+]
+```
+
+### Pull request buttons
+
+When a message tells someone about docs pull requests you opened, pass their links as `docs_pr_urls` on `SLACK_SEND_MESSAGE`. Pass them on the first message about those pull requests only, not on later thread replies.
+
+- Always link each docs pull request in `text` as well, e.g. `<https://github.com/acme/docs/pull/7685|a small docs PR>`. The buttons don't show the link or title, so without it the reader has no way to open and review the pull request. Linking only the source pull requests is not enough.
+- Each link must be a pull request Autopilot opened on this deployment, in any of its docs repos. Any other link fails the whole call and nothing is posted.
+- Open pull requests get a Merge button under the message. Merged or auto-merged ones get none.
+- Open pull requests also get a preview button when the deployment has preview deployments. It reads "Preview building…" until the preview is built, then turns into View preview and opens the changed page. Don't post the preview link yourself.
+- When one of them merges or closes, a notice is posted in the message's thread automatically. Never post that yourself.
+
+### Examples
+
+A DM to the engineer who shipped the change:
+
+```
+<@U01ETHAN> I opened <https://github.com/acme/docs/pull/7685|a small docs PR> that documents the new rate limit headers on the errors page. They shipped this morning in <https://github.com/acme/api/pull/412|Return rate limit headers on every response>.
+
+It's a quick review, one short section.
+```
+
+A DM to a PM, the first time Autopilot messages them:
+
+```
+<@U03PRIYA> I'm Autopilot, the docs agent your team runs in Mintlify.
+
+Saved views launched yesterday, so I <https://github.com/acme/docs/pull/7712|updated the docs> to show customers how to save, share and delete a view. I matched the wording in the launch thread.
+```
+
+A channel post for a group, ending with the cc line:
+
+```
+<https://github.com/acme/docs/pull/7733|This week's changelog> is ready for review. It covers saved views, usage-based billing and faster search on large projects.
+
+cc <@U01DANA> <@U02MAYA>
+```
+
+A reply in a channel thread, tagging the person you need:
+
+```
+<@U01ETHAN> I pushed the new Retry-After header to <https://github.com/acme/docs/pull/7685|the docs PR>, next to the rate limit headers. Still a quick look.
+```
+
+### When the pull request changes after they were told
+
+Reply in the same thread as your first message instead of starting a new one: pass the `ts` from that first `SLACK_SEND_MESSAGE` result as `thread_ts`. Say what changed, why, and whether it changes the review, in a sentence or two, tagging them as in the first message. Reply once per follow-up that changes what they read; skip rebases and merge-conflict fixes.
+
+### When Autopilot merged it
+
+The message says it is merged, not that it needs a review. Same length and style; link the pull request on the words that describe the change, say why it merged without review, and end with what they can do about it. When they already have a message about this pull request, reply in that thread instead.
+
+```
+<@U01ETHAN> I merged <https://github.com/acme/docs/pull/7690|a docs fix> that points four links on the API reference at the renamed auth headings. Link fixes like this merge on their own once checks pass.
+
+If anything looks off, revert it or tell me to stop merging these.
+```

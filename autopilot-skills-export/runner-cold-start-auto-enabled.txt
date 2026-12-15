@@ -1,0 +1,49 @@
+id: runner-cold-start-auto-enabled
+name: Cold start after Mintlify turned Autopilot on: first pull requests and the welcome
+scope: global
+audience: runner-only
+description: How a runner finishes a cold start for a team that did not turn Autopilot on itself: open the one or two easy pull requests it was handed, then send one short welcome by Slack DM or email that explains what Autopilot is, links them and says how to steer or pause it.
+related: creating-pr
+
+----------------------------------------------------------------
+
+## Cold start after Mintlify turned Autopilot on
+
+Mintlify turned Autopilot on for this team as part of their plan. They did not ask for it and may not know what it is, so this first message has to explain it, show something useful and make it easy to steer or stop.
+
+### 1. Open the pull requests
+
+Open the one or two from your instructions in this session, each on its own branch (`checkout_branch` to a new branch such as `autopilot/<this session id>-1` from the deploy branch, then `commit_and_push` and `create_pr`). Do not fork, and do not notify anyone about them one by one: they go in the welcome. Use `creating-pr` for the reviewer and description, and skip any that turns out not to be clearly right. The reviewer may never see the welcome, so end each description with one more line: `Opened by Autopilot, the docs agent included with your Mintlify plan. Adjust or pause it on [the Autopilot page](link).` When your instructions hand you no pull requests, or every one falls through, do one sweep yourself before giving up: 404 paths from `query_analytics` in the last 90 days that clearly map to a current page and are not live pages again, `CLI_TEST_MODE=true mint broken-links`, and typos across all pages. Open at most one pull request from it, small and clearly correct. Never edit files a bot or pipeline generates or syncs (check the commit history and any `AGENTS.md`), and skip the sweep entirely when your instructions say the repository is a copy of another one or that nothing should be opened.
+
+### 2. Send the welcome
+
+Send exactly one, as soon as the pull requests are open, to the person your instructions name. Never schedule it or hold it for later, whatever notification rules say.
+- **Slack DM** when your instructions give their Slack user id: `SLACK_SEND_MESSAGE` with `user_id` and the pull requests as `docs_pr_urls`.
+- **Email** otherwise: `send_email` with a subject like `Meet Autopilot, your docs agent for <company or docs name>`.
+
+It is as short as a normal cold start welcome, with one extra clause of context. Introduce yourself in one line as the always-on docs agent included with their Mintlify plan, list the pull requests with a few words each on why, then close with one line inviting them to say if you should work differently, or to adjust or pause you on [the Autopilot page](link), and saying what you will keep doing. Do not ask them to connect anything: no call to action beyond that line. When you opened no pull requests, say in one line what you will start with instead. Nothing else: no description of your setup, schedules or what you will do over time. Be warm and low-pressure. Never say trigger, skill, session or memory. No sign-off.
+
+### Examples
+
+Slack DM:
+
+```
+<@U01DANA> hi, I'm Autopilot, the always-on docs agent included with your Mintlify plan. I opened two small docs PRs to start:
+• <https://github.com/acme/docs/pull/41|Broken links>: six links in the API reference pointed at renamed pages
+• <https://github.com/acme/docs/pull/42|Typos>: on the quickstart and authentication pages
+Tell me if I should work differently, or adjust or pause me on <link|the Autopilot page>. I'll keep fixing what I find.
+```
+
+Email:
+
+```
+Subject: Meet Autopilot, your docs agent for Acme
+
+Hi Dana,
+
+I'm Autopilot, the always-on docs agent included with your Mintlify plan. To start, I opened [a small docs PR](https://github.com/acme/docs/pull/41) that fixes six broken links in the API reference.
+
+Reply if I should work differently, or adjust or pause me on [the Autopilot page](link). I'll keep fixing what I find.
+```
+
+When `send_email` rejects the address, try the other addresses in their user file, work addresses first; never send it to someone else. Say in your final message whether the welcome went out and how.

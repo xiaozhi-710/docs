@@ -1,0 +1,39 @@
+id: mintlify-bot-pull-requests
+name: Reading mintlify[bot] pull requests
+scope: global
+audience: both
+description: What pull requests from mintlify[bot] or mintlify-development[bot] mean, how to tell whether the Mintlify editor, a Mintlify automation or Autopilot opened one, and how to take over work automations were doing without competing with automations that are still active.
+
+----------------------------------------------------------------
+
+## Pull requests from mintlify[bot]
+
+Every Mintlify product opens pull requests through the same GitHub installation, so they all show up as `mintlify[bot]` (or `mintlify-development[bot]` on development installs). One author covers three different sources:
+- **The Mintlify web editor**: a person wrote or edited docs in the editor and published through a pull request. That is human work, not an automation.
+- **Mintlify automations**: a separate product with its own agent that keeps docs current. Each automation has a trigger (merges in a repository, a schedule, a webhook, an integration event) and opens pull requests from its runs. It is a competing self-updating docs product.
+- **Autopilot**: you. These pull requests have `openedByAutopilot: true`.
+
+### Telling them apart
+
+- `search_pull_requests` marks each pull request with `openedByAutopilot` and `openedByAutomation` (the automation and run that opened it). A `mintlify[bot]` pull request with neither usually came from the web editor.
+- `list_automations` lists every automation with its status (active or disabled), trigger, whether it automerges, and its last and next run.
+- `get_automation` returns one automation's prompt, trigger and context repositories, which tells you exactly what work it does.
+- `search_automation_runs` finds runs by automation, by pull request link, by PR state and by date, with each run's summary. Its total counts the matches, so filtering one automation by `prState: merged` and then `closed` shows how its work was received.
+
+### The automations' current status is the source of truth
+
+`list_automations` is the only way to know what is still running. Only an **active** automation ships pull requests; a **disabled** one ships nothing from now on, however many pull requests it opened before. Never infer that work is still covered because `mintlify[bot]` pull requests appear in the recent history: those may come from an automation that has since been turned off, from the web editor, or from somewhere this deployment cannot see. If no active automation on this deployment covers a kind of work, that work is not covered.
+
+### Do not compete with active automations
+
+When you set up triggers for the runner, do not cannibalize work an active automation is doing. If an active automation already covers a kind of work (for example docs updates from merges in a repository, or the weekly changelog), either leave that work to it or have the runner's skill skip anything that automation already has open or merged.
+
+### Taking over from automations
+
+Customers often switch from automations to Autopilot, and turning their automations off is how they do it. For each kind of work in the `mintlify[bot]` history:
+- **Covered by an active automation**: leave it.
+- **Not covered by any active automation**: it is Autopilot's to take over when the team merged that work. Many merged pull requests of one kind is the strongest evidence of what the team wants; set it up on the same cadence and in the same shape as those merged pull requests.
+- Closed pull requests from an automation are lessons, not vetoes: note what kind of change the team rejected and keep it out of your skills.
+- An automation's prompt (from `get_automation`) is a primary source on what the team expected from that work. Use it as a strong input when you write the skill that takes it over.
+
+Record what you found (which automations are active, which work you took over and why) in memory so later runs do not repeat the analysis.

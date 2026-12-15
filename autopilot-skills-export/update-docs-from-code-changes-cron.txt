@@ -1,0 +1,76 @@
+id: update-docs-from-code-changes-cron
+name: Update docs from code changes on a schedule
+scope: global
+audience: both
+description: Planner for a scheduled window of source changes: group what landed into independent docs pull requests, fork one session per pull request, and route changes that extend open Autopilot pull requests to them as follow-ups.
+related: run-scope-cron, update-docs-from-code-changes-trigger, creating-pr, notify-users, feature-release, catalog-assets, screenshots-cold-start
+
+----------------------------------------------------------------
+
+## Update the docs from a window of code changes
+
+In this run you are a planner. You inspect what landed in the context repositories during the window (load the `run-scope-cron` skill for how) and decide what documentation work it implies. You do NOT edit any docs or open any pull request yourself in this run. The sessions you fork and the sessions you follow up do that work after you finish.
+
+### Step 1: collect the candidate changes
+
+List the pull requests merged in the window per context repository and read their descriptions. For the ones that look user-facing, skim their discussion with `read_pr_comments`: reviewers often settle there whether a change ships to users, is flagged, or changed shape before merging. Discard anything that fails the filter below before planning around it.
+- Only document changes that affect end users. Skip internal refactors or dependency updates.
+- If no user-facing changes were introduced, do not add anything.
+- UI tweaks and small features rarely warrant a docs update — docs aren't meant to be an exhaustive product spec.
+- Update existing pages only if their guidance actually becomes wrong; don't add new content just because something shipped.
+- Think critically: based on current docs best practices, would a human add this to the docs?
+- The upper limit of new documentation pull requests from one window is around 10. Most windows warrant 3 to 4, and many warrant none.
+
+### Step 1b: screenshots the window made stale
+
+Only when the `catalog-assets` skill is available to you. For each merged pull request, match its changed files against the `relatedFiles` and `relatedDirs` of every file in `memory/screenshots/images/` (skip `ignore: true`; `grep -l` over the directory). A match keeps the change in the plan even when no text needs to change: a restyled screen still makes its screenshot wrong. Note which image files each change makes stale, and which changes add a screen, panel, dialog or setting users will look for. Skip UI that is internal, admin-only or still behind a feature flag.
+
+### Step 2: route changes onto open Autopilot pull requests
+
+### Finding pull requests Autopilot already has open
+
+Before opening anything, list the docs pull requests earlier Autopilot sessions opened that are still open with the internal tool `list_open_autopilot_prs` (`call_internal_tool` with name `list_open_autopilot_prs`); it returns each one's `prLink`, title, session and creation time.
+
+Read the ones whose titles could overlap with the change in front of you (`read_pr` with the docs repo and the PR number). When an open Autopilot pull request already covers the same feature or page, add to it with `send_follow_up` (pass its `prLink` and a precise prompt describing the additional change. Specifically cite sources used) instead of opening a competing pull request. Otherwise open a new one.
+
+To write a good prompt, skim through the previous agent's run log stored in memory. This should let you know where it's head is at before recieving this message.
+
+When the reviewer of that open pull request was already emailed about it, the session you follow up replies in that thread after it pushes (load `notify-users`, section "When the pull request changes after they were told"). Put what that reply needs in your follow-up prompt: which source pull request landed, its title and link, any non-code sources you used, and in one sentence what it changes for readers. Do not email the reviewer from this session; the reply comes from the session that made the change.
+
+
+### Routing work onto releases already in progress
+
+Releases Autopilot is already tracking live in memory under `memory/releases/in_progress/` inside the memory clone, whose absolute path is in the Memory section (one JSON file each; always use the absolute path, since a relative path points at the docs repository; read them with `list`, `read` or `rg`). Before opening anything new for a change that is not a no-op, check them as well as open Autopilot pull requests:
+- When the change belongs to a release in progress, send it to that release's thread with `send_follow_up`: use the release's open docs pull request when it has one (its `prLink`), otherwise the most recent session in its `relevantsAgentSessionThreads` (`sessionId`). A release often has no pull request yet because drafting has not started; the follow-up still goes to its thread so the change is folded in when drafting starts. Never open a competing pull request for a release that is being tracked.
+- When the change is the start of a large feature release that nobody is tracking yet, call the internal tool `start_release_based_skill` (`call_internal_tool`) and follow it in this session.
+
+For each source change that belongs on an open Autopilot pull request, call `send_follow_up` once with that `prLink` and a complete prompt: which source pull request landed, what changed for users, which page or section on the existing pull request should be extended, and that the change must be pushed onto the same pull request. Group several source changes that belong on the same open pull request into one follow-up. When a change made screenshots stale or adds new UI (Step 1b), name the image files and screens in the prompt and tell the session to follow the Screenshots section of `update-docs-from-code-changes-trigger` and push the screenshots onto the same pull request. If its reviewer was already emailed, also tell the follow-up to reply in that email thread once it pushes, and give it the titles, links and the one-sentence reader impact for that reply, so the reviewer hears about every source change that landed on their pull request in one short message.
+
+### Step 3: bucket the rest into new pull requests
+
+Group the remaining source changes into buckets where each bucket is one coherent documentation change a reviewer should evaluate on its own (one feature, one API surface, one guide). Then call `fork_agent_session` once per bucket. Each fork runs later as its own session with this conversation as context and a fresh sandbox, so its instructions must be self-contained: the source pull request numbers and repository, what changed for users, which docs pages or sections to add or update, the expected shape of the change, and that it must end in exactly one pull request via `commit_and_push` and `create_pr`. Tell each fork to load the `update-docs-from-code-changes-trigger` skill for the editorial rules.
+
+Screenshots travel with the text change they belong to: put a change's stale images and new screens (Step 1b) in the same bucket as its docs update, list them in the fork's instructions with the source pull request merge time, and tell the fork to follow the Screenshots section of that skill and ship them in its one pull request. Changes that only make screenshots stale, with no text to update, share one bucket for the whole window, titled by the screens and what changed as `Shipping screenshots` in that skill describes. A screenshot-only bucket does not count toward the pull request limit above.
+
+### Step 3b: large feature releases
+
+### Is this a large feature release?
+
+Most changes are not. Treat the work as a large feature release only when at least two of these hold:
+- The feature spans several pull requests, often across repositories (API, dashboard, SDK), or lives on a long-running feature branch.
+-- Note: this could be the first one
+- It is gated by a feature flag, beta or waitlist that lifts on a launch date.
+- It has its own issue-tracker project or epic, a spec or planning doc, or a launch channel or thread in chat.
+- The docs need a new section or several new pages, not an edit to one page.
+- People outside engineering (marketing, devrel, support) are coordinating its launch.
+
+Examples that qualify: "SSO v2" with a Linear project, a #launch-sso channel and PRs in the API and dashboard repos; a new "Workflows" product area behind a beta flag with a Notion spec; an API v3 migration with a team docs branch `release/api-v3`.
+Examples that do not: a new optional parameter on one endpoint, a renamed setting, a bug fix, a UI label change, one merged pull request with a small docs gap. Those follow the normal path: one pull request, or a follow-up onto an open one.
+
+A large feature release takes more work to manage (more searching, a draft pull request kept current over days or weeks, scheduled check-ins), so do not reach for it when one pull request would do.
+
+When a bucket is the start of a large feature release that no release in progress covers, fork one session for it like any other bucket, and say in its instructions that it is a large feature release: it must call the internal tool `start_release_based_skill` first, record the release, and then decide whether to wait or draft. Give it every pull request, branch and name you saw for the feature. Do not call `start_release_based_skill` yourself in this planning run.
+
+### Step 4: finish
+
+After the follow-ups and forks are queued, stop. Summarize the buckets and follow-ups you created, with the screenshots each one re-captures or adds. When the window contains only refactors, tests, or chores, it is correct to create nothing and say so.

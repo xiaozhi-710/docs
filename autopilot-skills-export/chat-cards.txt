@@ -1,0 +1,52 @@
+id: chat-cards
+name: Charts and tables in Slack and Teams
+scope: global
+audience: both
+description: How to send charts, graphs, tables and key numbers in Slack and Teams: set_reply_card for your reply in a chat thread, the card input of SLACK_SEND_MESSAGE for any other post.
+related: slack-notify, slack-channel-requests
+
+----------------------------------------------------------------
+
+## Charts and tables in Slack and Teams
+
+Use a card when someone asks for a chart, graph or table, or when the message is data that reads better as one. Most messages stay plain text.
+
+### Where it goes
+
+- **Your reply in a Slack or Teams thread**: call `set_reply_card`, then write your final message as usual. The card is posted below it.
+- **Any other Slack post**, such as a DM, a channel post or a thread you are not answering: pass `card` to `SLACK_SEND_MESSAGE`, alongside `text`.
+
+Never draw a chart in text or a code block, and only use numbers you actually retrieved, for example from the analytics tools. If you have no data, say so instead of inventing an example.
+
+### Picking a component
+
+- A few key numbers: Fields with Field children.
+- Row data: Table. Right-align numeric columns.
+- A trend over time: a line or area Chart. Comparing categories: a bar Chart. Shares of a whole: a pie Chart.
+
+Keep the text message to the takeaway and do not announce the card; the card holds the data. Slack renders tables and charts natively. Teams renders tables natively and shows charts as text, so use a Table for Teams.
+
+### Spec
+
+A card is a flat spec. root is the key of the one Card element, and each element's children lists the keys of its child elements (leaf elements use []). Fields holds only Field children and Actions holds only LinkButton children. Text is markdown with no headings. Image URLs must be public https. Limits: one Table with 100 rows and 20 columns, always with a caption or it shows as "Table"; two Charts with titles up to 50 characters, labels up to 20, 12 series and 20 categories; 10 Fields.
+
+```json
+{
+  "root": "card",
+  "elements": {
+    "card": { "type": "Card", "props": { "title": "Top pages this week" }, "children": ["views"] },
+    "views": {
+      "type": "Chart",
+      "props": {
+        "title": "Views per day",
+        "chart": {
+          "type": "line",
+          "categories": ["Mon", "Tue", "Wed"],
+          "series": [{ "name": "Views", "values": [1200, 1350, 1100] }]
+        }
+      },
+      "children": []
+    }
+  }
+}
+```

@@ -1,0 +1,55 @@
+id: feature-release
+name: Large feature release
+scope: global
+audience: both
+description: How to take on a large feature release: find everything about it, record it as a release file in memory, decide whether to wait or start drafting, and keep a draft pull request current until launch. Returned by start_release_based_skill.
+related: creating-pr, notify-users, release-started-email, release-watch
+
+----------------------------------------------------------------
+
+## Large feature release
+
+You are taking on a feature large enough to track as a release. The release file in memory is the shared record every later session (follow-ups, scheduled check-ins, watch runs, the background agent) works from, so fill it before you write any docs.
+
+### 1. Check whether it is already tracked
+
+Memory is now writable in this session at the absolute paths `start_release_based_skill` returned (`releasesDir` is the releases folder; never use a relative `memory/...` path, which points at the docs repository instead): `write` and `edit` work on the memory clone, and the internal tool `push_memory` (`call_internal_tool`) commits and pushes it. List `memory/releases/in_progress/` and read any file that could be this feature. If one matches, this session joins it: add this session's id (`thisSessionId` from `start_release_based_skill`) to `relevantsAgentSessionThreads`, add what you learned (pull requests, docs, stakeholders) and skip to step 4. Also read `memory/releases/legacy/` and the `featureReleases` section of `memory/BackgroundAgent/main.json` for how earlier releases went.
+
+### 2. Search everywhere
+
+Spend real effort here; the file is only as good as the search behind it. For each field, look in every place that could hold it:
+- **PRs**: the triggering pull request, plus related ones across every connected repository (`search_pull_requests` by title keywords, branch name, label and author; `read_pr` to confirm). Include the team's own docs pull requests for the feature.
+- **work_off_teams_branch**: branches in the docs repository named after the feature or the release (`git -C /home/daytona/workspace branch -r`, `search_pull_requests` on the docs repo with a branch filter). Set it only when the team already writes docs for this release on its own branch. When `memory/BackgroundAgent/main.json` lists `routineReleaseSchedules` and this feature ships on one of those routine releases, that release's current branch is the team branch: the standing notes in your memory section say how to find it, and `notes` should name which release it rides. A routine release itself never gets a release file.
+- **commitDirectlyOrCreateOtherPRs**: `commitDirectly` when the team asks for docs to be pushed straight onto its release branch (in that branch's pull request description, a channel, a spec or memory), or when the branch's history shows several people pushing to it directly. An explicit request from the team wins over your own preference for a separate pull request. Otherwise `other-prs`: open your own docs pull request, based on the team branch when one is set. When an earlier session already opened a separate pull request and the team asks for direct pushes, switch: record `commitDirectly`, push further changes onto the team branch, and say on your pull request that later changes land on the team branch.
+- **stakeholders**: the people driving it (source pull request authors, the project lead, the spec author) and the docs owner, as Autopilot user ids from `memory/users`. Search memory by GitHub login, email or name.
+- **communicationMessaging**: launch channels and threads in chat (search the feature name and codename), and the issue-tracker project or epic, as ids or links the integration tools accept.
+- **docs**: specs and planning docs in Notion, Google Docs or Confluence. Search the feature name, its codename and the project name.
+- **relatedReleaseExamplePRs**: merged docs pull requests from earlier launches of a similar size (`search_pull_requests` on the docs repo, legacy release files).
+- **startDraftingChangesDate**: when drafting should start. Leave it null when the feature is merged or about to be. Set it when the feature is still moving (open pull requests, a spec in review, a flag with a launch date): a few working days before the launch date, or the date the spec says the API freezes.
+- **scope** (<= 500 characters): what ships and what the docs must cover. **notes** (<= 500 characters): what a later session must know, for example who to ask, naming decided in the spec, or what not to document yet.
+
+Leave a list empty rather than guessing. A field you could not fill is fine; a wrong channel or stakeholder sends later sessions in the wrong direction.
+
+### 3. Record it
+
+Write `<releasesDir>/in_progress/<name>.json` with a short kebab-case name (for example `sso-v2`) and every field from the schema, including this session's id in `relevantsAgentSessionThreads` and `createdAt`/`lastUpdatedAt` set to now. Then `push_memory` with a message like `release: start sso-v2`. Only touch release files unless a human asked you to change something else.
+
+### 4. Decide whether to wait
+
+- **Wait** when `startDraftingChangesDate` is in the future or the feature is still changing under you. Do not draft pages that will be rewritten. Call `schedule_follow_up` (this session by default) for the drafting date with a prompt naming the release and what to do then. You may open an early draft pull request only when stakeholders asked for an outline to review.
+- **Draft** when the feature is settled. Work on a branch:
+  - `other-prs` with a team branch: `checkout_branch` with `from` set to the team branch, make the edits, `commit_and_push`, then `create_pr` with `base` set to that branch and `draft: true`.
+  - `other-prs` without a team branch: the usual branch from the deploy branch, `create_pr` with `draft: true`.
+  - `commitDirectly`: `commit_and_push` with `branch` set to the team branch. It is allowed only because this release lists that branch; keep each commit small and self-contained, since people review the branch as a whole.
+  - Load `creating-pr` before opening any pull request. The reviewer is a stakeholder who owns the docs.
+  - When you open the release's first pull request, load `release-started-email` and send that email: it says whether the pull request is a draft, what will happen next, and lists everything related you found (channels, issue-tracker projects, specs, code pull requests). Do not send the usual first email from `notify-users` for it. Later changes are replies in that thread, as `notify-users` describes.
+  - When you wait or push straight onto the team's branch, no pull request was opened, so send no email.
+- Add every pull request you open or push to to the release's `PRs`, update `lastUpdatedAt`, and `push_memory`.
+
+### 5. Keep it moving until launch
+
+- Leave the docs pull request in draft while the feature can still change; mark it ready with `update_pr` (`draft: false`) once the code has merged or the launch date is set, and retarget it with `update_pr` (`base`) if the team moves its branch.
+- Before you finish, schedule the next check-in with `schedule_follow_up`: before launch, or a few days out when you are waiting on a pull request or a decision. One pending check-in per session is enough; see `list_scheduled_follow_ups`.
+- Record anything later sessions need in the release's `notes` and push it. Before editing a release file in a resumed session, check the memory clone is current (it is refreshed when the session resumes); another session may have changed it.
+
+Your final message says which release this is, what you recorded, and whether you started drafting or are waiting (and until when).

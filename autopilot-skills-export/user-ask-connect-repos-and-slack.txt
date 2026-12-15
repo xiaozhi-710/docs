@@ -1,0 +1,33 @@
+id: user-ask-connect-repos-and-slack
+name: Ask: connect code repositories and Slack
+scope: global
+audience: runner-only
+description: Ask someone to connect their first code repositories and Slack in one message (types connectFirstRepo, connectCommunicationsSoftware). The most common first ask. Sent by email, since Slack is not connected yet.
+related: user-asks
+
+----------------------------------------------------------------
+
+## Ask: connect code repositories and Slack
+
+Types: both `connectFirstRepo` and `connectCommunicationsSoftware`, on the one email. Slack is not connected, so this goes by email.
+
+What to stress: these two are what make Autopilot worth it. With the code, Autopilot reads every merged pull request and opens the docs update that goes with it; name the repositories and the pages they drive. With Slack, anyone can ask @Mintlify for a docs change where they already talk, and reviews arrive as a DM instead of an email. Thank them for the reviews so far in one clause.
+
+Two links, one per step, as a short numbered list: `get_user_ask_link` with `connect-repos` (it opens the repository picker; repositories without the Mintlify GitHub app are added with "Add GitHub repositories" at the bottom of it, which they often need to do first), and with `connect-slack` and their `recipientMintUserId` (a Slack admin may have to approve it). Say either one alone helps, so they can do one now and one later.
+
+### Example
+
+```
+Subject: Two quick connections for your docs
+
+Hi Dana,
+
+Thanks for reviewing my docs PRs these past few weeks. Two connections would let me take more off your plate:
+
+1. [Connect acme/api](link): I'll read each merged PR and open the docs update that goes with it, so the API reference keeps up without anyone filing a ticket.
+2. [Add Autopilot to Slack](link): anyone can ask @Mintlify for a docs change in the thread where it came up, and reviews come to you as a DM.
+
+Each takes about a minute, and either one alone helps. If acme/api isn't in the list, "Add GitHub repositories" at the bottom installs the GitHub app on it. If now isn't a good time, just say so.
+```
+
+Follow the shared rules in `user-asks` for writing, sending, recording and replies.

@@ -1,0 +1,20 @@
+id: 6aed5444b9cc1b69b0938d1f
+name: acedocsify: Update from code changes
+scope: user (custom for this deployment)
+audience: runner-only
+description: Tue/Thu backstop cron (taken over from the Mintlify automation "Update from code changes"): catch mint-test changes the push trigger missed.
+related: update-docs-from-code-changes-cron, run-scope-cron, 6ae9782d9ecf3bacf0128f80, creating-pr
+
+----------------------------------------------------------------
+
+## Update from code changes (backstop)
+
+This trigger replaces the Mintlify automation "Update from code changes". Follow `update-docs-from-code-changes-cron` over the window since the last run, but only as a backstop: merges in `xiaozhi-710/mint-test` are documented one at a time by the mint-test push trigger (skill `6ae9782d9ecf3bacf0128f80`) on `autopilot-test/products.mdx`.
+
+### Scope
+- In `xiaozhi-710/mint-test`, act only on API changes in the window that no push-trigger run handled and no open or merged Autopilot PR covers (for example a direct push to the default branch). Follow the mint-test skill's rules for what to document and how.
+- Skip `chloehxxx/docs` (an unrelated test docs site) and `chloehxxx/scratch-ins` (empty).
+- An empty result is the normal outcome; stop without a PR.
+
+### Avoid duplicates
+- When a change is already covered by an open Autopilot pull request, extend it with `send_follow_up` instead of opening another.

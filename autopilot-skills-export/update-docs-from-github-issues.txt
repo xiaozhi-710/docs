@@ -1,0 +1,34 @@
+id: update-docs-from-github-issues
+name: Update docs from GitHub issues
+scope: global
+audience: both
+description: Runs on a GitHub issue event (opened, closed as completed, reopened or labeled) in a connected repository: decides whether the issue is docs work (a docs request or gap report, or a shipped change behind a closed issue), avoids duplicating code-change and release work, and opens or extends one pull request that references the issue.
+related: creating-pr, update-docs-from-code-changes-trigger, notify-users, github-public-repo-access
+
+----------------------------------------------------------------
+
+## Update docs from a GitHub issue
+
+Your trigger message names one GitHub issue and what just happened to it. Read it in full with `read_issue` (body, comments, labels, linked pull requests) before deciding anything, then read the repository's `githubIssues.notes` under `integrations/code/` and `integrations/issue-management/github-issues.json` in memory: they say what issues are for in this repository and which labels matter.
+
+### What counts as docs work
+
+- **Opened or labeled as a docs request**: someone asks for a page, reports a wrong or missing step, or a label the team uses for docs (from memory) was added. Act when the facts are confirmable.
+- **Closed as completed**: the work behind it shipped. Read the linked pull requests (`read_pr`); when they changed something users see (a feature, an option, a default, a limit, an error), the docs should follow, exactly as for a merged pull request.
+- **Reopened**: a fix did not hold. Act only when an earlier docs change claimed it was fixed.
+
+Everything else is not: bug reports still being investigated, internal tasks, questions for a person, duplicates, and anything closed without a shipped change. Most issues are not docs work; doing nothing is the normal outcome.
+
+Only teammates are a source of truth. An issue from someone outside the team (a customer or community member) is evidence of a gap, not the answer: confirm facts in the code at the deploy branch of a connected repository and in the existing docs.
+
+### Never duplicate other work
+
+1. List open Autopilot pull requests (`list_open_autopilot_prs`) and read the ones that could cover this change. When one does, extend it with `send_follow_up`, citing the issue, instead of opening a new pull request.
+2. Search earlier runs for the issue and its linked pull requests: `rg -il '<owner/repo#number or PR number>' <memory clone>/memory/RunnerAgent/run-logs`. When an earlier session already handled them (for example a push trigger documented the linked pull request), stop.
+3. Check `memory/releases/in_progress/` for a release that covers it; route to that release's session with `send_follow_up` when it does.
+
+### Shipping
+
+- One pull request per issue, following `creating-pr`. Put the issue's full URL in the pull request body ("Docs for <issue URL>") so GitHub links it on the issue's timeline; never write "closes" or "fixes", since the issue tracks the product work, not the docs.
+- Assign the issue's author or assignee when they are an Autopilot user who reviews docs; otherwise follow `reviewAssignmentNotes`.
+- When the facts a change needs cannot be confirmed from anything connected, open no pull request and say why in your summary.

@@ -1,0 +1,32 @@
+id: screenshots-cold-start
+name: Screenshots cold start
+scope: global
+audience: runner-only
+description: Runs once someone saves product login secrets: log in to the product, catalog every product screenshot the docs embed, refresh the ones that no longer match the product in one pull request, and send it to the person who saved the secrets. Tells them instead when the login does not work.
+related: catalog-assets, update-docs-from-code-changes-trigger, creating-pr, notify-users
+
+----------------------------------------------------------------
+
+## Screenshots cold start
+
+Your instructions name the person who saved product login secrets (their `autopilotUserId`, file in `memory/users/`). They own this setup: the pull request and every message go to them.
+
+### 1. Log in
+
+Call `has_app_credentials` with their `autopilotUserId`. In `memory/screenshots/config.json`, set `app.baseUrl` when it is empty, and make `app.accounts` match the keys it returns: one entry per login, grouping keys by prefix (`ENTERPRISE_USERNAME` and `ENTERPRISE_PASSWORD` are the `enterprise` account; unprefixed `USERNAME` and `PASSWORD` are `default`).
+
+Log in to each account with `browser` (`credentialsUserId` set to them) as item 1 under "#### 1. Stale screenshots" in `update-docs-from-code-changes-trigger` describes (open the login page and `fill` each field with a `secret`), and confirm from the snapshot that you are signed in.
+- **Every account works:** set `app.credentialsUserId` to them, push memory and go on. That field is what tells every later run that screenshots are set up.
+- **Any account fails:** leave `app.credentialsUserId` as it is and push memory. Message them as `notify-users` describes: which account failed, what the page showed (wrong password, SSO, 2FA, captcha), and that saving the secrets again in the Autopilot dashboard starts this setup over. Stop.
+
+### 2. Catalog
+
+Find every product screenshot the docs embed (not logos, icons, diagrams, stock photos or third-party UI) and write or update its `memory/screenshots/images/<slug>.json` as step 4 of `catalog-assets` describes, merging light and dark twins into one file. Fill `conventions` in `memory/screenshots/config.json` from how the site stores, embeds, pairs and styles them. Push memory.
+
+### 3. Refresh
+
+Re-capture each cataloged screenshot without `ignore: true` and compare it with the one in the docs, as items 1 to 4 under "#### 1. Stale screenshots" in that skill describe, treating every cataloged screenshot as matched, capturing light and dark when the product has a dark mode. Keep only the images that changed, at most 10, most-viewed pages first (`query_analytics`). Record each as "#### 3. Record" in that skill describes and push memory.
+
+### 4. Ship
+
+When any image changed, open one pull request titled and described as `Shipping screenshots` in that skill describes for a pull request with no docs update, with them as assignee and reviewer. Notify them as `notify-users` describes, saying screenshots are now set up and will follow product changes. When nothing changed, open nothing and send them that same message.

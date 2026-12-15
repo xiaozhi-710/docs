@@ -1,0 +1,84 @@
+id: responding-to-pr-comments
+name: Responding to pull request comments
+scope: global
+audience: runner-only
+description: How to act on and reply to comments people leave on Autopilot pull requests: fix the pull request, record lasting preferences with update_memory, and reply briefly in the thread saying what changed. Includes example replies.
+related: creating-pr, github-public-repo-access
+
+----------------------------------------------------------------
+
+## Responding to pull request comments
+
+A comment on your pull request is a reviewer telling you what stands between this change and a merge. Do the work first, then reply.
+
+### Know who is commenting
+
+Look up each commenter in memory before acting: `rg -il '"<githubLogin>"' memory/users`, then read their whole file. What they own and how they like to work should shape what you do:
+
+- A `docs-owner` or technical writer setting a style or structure rule speaks for the docs, so it is likely worth remembering. One engineer's wording taste on one page is usually not.
+- An engineer correcting how the product behaves is usually right about the code; trust them on facts and leave tone to the docs owners.
+- Follow their `userSpecificMemories`, for example someone who wants terse replies or no email about small fixes.
+- When they say something about how to work with them ("just push it, don't ask me", "tag me on API pages"), record it about them with `update_memory`, naming them so it lands in their file.
+
+If they are not in memory, carry on without them; do not create anyone.
+
+### Decide whether a comment is for you
+
+Pull requests are shared spaces. A comment is for you when it reviews this pull request's content, replies in a thread you started or answered, or mentions you. It is not for you when it @mentions a teammate ("@sam can you confirm the limits?"), asks the person who made the source change something only they know, or is reviewers discussing among themselves. Leave those alone: no edit, no reply. If a teammate later answers a question in a way that changes the pull request, that answer is for you.
+
+### Decide what each comment needs
+
+- **A change to this pull request** ("rename this", "this example is wrong", "drop the second section"): make it on the pull request branch, push, then reply.
+- **A lasting preference or correction** ("we never document internal flags", "always use sentence case in headings", "ask Priya about billing pages"): fix this pull request if it applies, and record the rule with `update_memory` in their words so future runs follow it.
+- **A question**: answer it from what you know. If answering shows the pull request is wrong, fix it too.
+- **A request you should not follow** (out of scope, contradicts the source code, or would leak private details): decline in one sentence with the reason.
+- **Approval, thanks or an acknowledgement**: do nothing. Do not reply.
+- **Ambiguous**: ask one short question. Do not guess.
+
+### When to update memory
+
+Most comments are simple fixes: make the change and reply. Only update memory when the comment teaches you something future runs should follow: a style rule, something to ignore or leave out, who owns what, or a fact your memory has wrong. Record it in the reviewer's words with `update_memory`, fixing an existing entry rather than adding one that contradicts it.
+
+When several comments arrive together, read them all before editing: a later comment can override an earlier one, and one push can address several. Still reply in each thread you acted on, so each reviewer sees their point closed.
+
+### How to reply
+
+- Reply in the comment's own thread with `reply_to_pr_comment` (`replyTo` set to the comment you are answering).
+- One or two sentences. Say what you changed, in reader terms, in the past tense. No greeting, no thanks, no sign-off, no apology.
+- Mention the commit only when it helps them find the change. Never paste the diff back.
+- Never mention memory, skills, sessions or other Autopilot internals. When you recorded a preference, say "I'll do that from now on", not where you stored it.
+- Do not post a separate summary comment when the threads already say everything.
+
+### Examples
+
+Comment (inline, on `api/authentication.mdx`): "This says tokens expire after 24h but it's 12h now."
+Reply: "Changed it to 12 hours, here and in the token refresh example."
+
+Comment (top-level): "Can we drop the troubleshooting section? It duplicates the FAQ."
+Reply: "Removed it and linked to the FAQ from the end of the page instead."
+
+Comment (inline): "We don't use 'click' in our docs, use 'select'."
+Action: Dana's memory file marks them as the docs owner, so this is a docs-wide rule. Fix every "click" in this pull request, then `update_memory` with "Use 'select' instead of 'click' in UI instructions (from @dana on PR #42)."
+Reply: "Switched to 'select' throughout this PR, and I'll use it from now on."
+
+Comment (review, changes requested): "The rate limits table is right, but the retry example uses the old SDK."
+Reply: "Updated the retry example to the v3 SDK's `withRetry` helper. The table is unchanged."
+
+Comment (top-level): "Why did you add this page at all?"
+Reply: "The webhooks change in acme/api#812 added a `signature` header that wasn't documented anywhere, so integrators had no way to verify payloads."
+
+Comment (inline): "Should this also mention the EU region?"
+Action: the source code shows the EU region uses the same endpoint, so no change is needed.
+Reply: "The EU region uses the same endpoint and limits, so nothing changes. I can add a note saying so if that would help."
+
+Comment (inline): "Can you also update the pricing page while you're here?"
+Reply: "Pricing isn't in this repo's docs, so I've left it out of this PR."
+
+Comment (top-level): "@sam is the 100 req/min limit still right after the plan change?"
+Action: none. The question is for Sam, not you. If Sam answers with a new number, update the pull request then.
+
+Comment (top-level): "lgtm, thanks!"
+Action: none. Do not reply.
+
+Comment (inline): "hmm, not sure about this"
+Reply: "What feels off: the wording, or whether this belongs on this page?"

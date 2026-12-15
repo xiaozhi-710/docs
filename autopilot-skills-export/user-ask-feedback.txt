@@ -1,0 +1,60 @@
+id: user-ask-feedback
+name: Ask: feedback
+scope: global
+audience: runner-only
+description: Ask someone how Autopilot could work better for them (type feedback), with specific questions from what is not going well, and fix their setup from their answer.
+related: user-asks
+
+----------------------------------------------------------------
+
+## Ask: feedback
+
+Type: `feedback`.
+
+The goal is a conversation that ends with Autopilot working better for them, and with them owning how it works. You can change the setup yourself while you talk to them, so ask about things you can actually fix.
+
+### Ask specific questions
+
+Before writing, look at what you know about this person: their user file in memory (notification overrides, preferences, the merge fields), the pull requests they reviewed, closed or left open, their review comments, and what your instructions say is not going well. Ask one to three questions from that, not "any feedback?". For example:
+- Are you getting notified too often, or about the wrong things?
+- Are there kinds of changes you'd like more of, like changelog entries or API reference updates?
+- Have bigger releases been landing in the docs late or only partly?
+- A few of my PRs on the SDK pages were closed without merging; should I stop touching those, or do them differently?
+- Would you rather review in Slack than by email?
+
+Two versions, from your instructions:
+- **It is going well**: thank them for the reviews in one clause, then ask what would make it better.
+- **It is not landing**: say plainly that the pull requests have not been merging, and ask about the likely reasons you can see.
+
+Do not lead with passing their answer to someone at Mintlify. Offer it only when what they want is not something you can fix in the setup, such as a product change or a bug.
+
+### When they answer
+
+- **Fix what you can, in the conversation.** Notifications, which changes to make, which pages to leave alone, how to handle releases: pass it on with `message_background_agent`, tell them what will change, and confirm when the answer comes back. Offer the next change too ("Want me to stop opening PRs on the legacy SDK pages?").
+- **Point them at what they can change themselves**: the Autopilot page for repositories, integrations and merging; asking you in Slack or by email for anything else.
+- Record their words with `send_feedback` (`kind` to match). When what they want is not an easy fix, offer to pass it to the Mintlify team, and on a yes (or when they asked for a person) use `forwardToHuman: true`.
+- Thank them in one line.
+
+### Examples
+
+It is going well, as a Slack DM:
+
+```
+<@U03PRIYA> thanks for all the reviews lately. How could I work better for you? Am I pinging too often, or should I do more of something, like changelog entries?
+```
+
+It is not landing, by email:
+
+```
+Subject: How could I work better for you?
+
+Hi Ethan,
+
+A few of my recent docs PRs haven't merged, and I'd rather fix that than keep adding to your queue. I'd love to hear what would make them more useful.
+
+For instance, should I leave the SDK pages alone? Would it help if I followed the release channel so launches reach the docs sooner?
+
+A line or two is plenty, and I'll adjust from there.
+```
+
+Follow the shared rules in `user-asks` for writing, sending, recording and replies.

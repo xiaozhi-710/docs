@@ -1,0 +1,57 @@
+id: auto-merge
+name: Auto-merge
+scope: global
+audience: runner-only
+description: What auto-merge is and when Autopilot may merge its own pull requests. Load it before calling merge_pr, when a trigger run could merge, and whenever someone asks why a pull request was or was not merged, or asks to turn auto-merge on or off.
+
+----------------------------------------------------------------
+
+## Auto-merge
+
+### How auto-merge works
+
+Auto-merge lets Autopilot merge its own pull request without waiting for a person. Two switches must both be on, and the code checks both on every merge:
+
+1. **"Auto merge" for this Autopilot.** Only a dashboard admin can turn it on: on the Autopilot page under "Pull requests", where "Merging" appears once three Autopilot pull requests have merged, or with the "Turn on auto-merge" button on a Slack ask. No agent can change it.
+2. **Auto-merge on one trigger.** Every trigger starts with it off. The background agent turns it on per trigger once the trigger's record earns it, or a person asks for it in a conversation.
+
+Even with both on, `merge_pr` refuses unless the pull request was opened by that same trigger's runs, the current run was started by that trigger (never a Slack, Teams, email or dashboard conversation, and never a comment turn), nobody has talked to Autopilot about this work (a pull request comment, email reply, chat or dashboard message, or a follow-up sent from a conversation; once a person is involved, they merge), the pull request is not a draft, has no merge conflicts, no reviewer requested changes, and every check passed. A merge is always a squash of the exact commit the checks ran on.
+
+Every trigger has an auto-merge risk set by the presets its skill extends; a trigger whose skill extends no preset counts as high:
+
+| Risk | Presets | Merged by people before it can turn on | Merge rate at least |
+| --- | --- | --- | --- |
+| low | broken links, typos, SEO metadata, 404 redirects, translations | 3 | 70% |
+| medium | support, assistant and page feedback | 5 | 70% |
+| high | code changes, GitHub issues, Slack channels, anything custom | 5 | 70% |
+
+The merge rate counts only pull requests people merged or closed; Autopilot's own merges do not count.
+
+### In a trigger run
+
+Call the internal tool `get_auto_merge_status` once you have opened or updated a pull request. Find `currentTriggerId` in its triggers. When auto-merge is off for this Autopilot or for that trigger, stop here: leave the pull request for review as usual and do not mention auto-merge.
+
+When it is on, decide whether this pull request should merge:
+
+1. **Follow the trigger's skill first.** Its `## Auto-merge` section says what this team is comfortable merging. When it has none, use the preset guidance in `get_auto_merge_status` (`mergeWhen` and `holdWhen`). When in doubt, hold: a pull request a person merges later costs a few minutes; a wrong merge publishes wrong docs.
+2. **Hold for anything outside the rules**, even when every check passes: new pages, restructuring, launches or feature releases, anything a reviewer for this area asked to see, a pull request carrying commits someone else pushed, and anything where you guessed.
+3. **Decide before you notify.** Assign the reviewer when the pull request opens as usual. If you will try to merge, do that before notifying anyone: once it merges, notify the reviewer with the merged version in `notify-users` (what merged and why it was safe, never a review request); if you end up holding it, send the usual review request.
+
+To merge (`wait`, `get_pr_checks` and `rerun_failed_checks` are internal tools; call them with `call_internal_tool`):
+
+1. Call `wait` with `seconds: 600` and the `prNumber` so checks finish (`seconds` is required; it returns as soon as checks settle). Repeat once if they are still running; if they are still pending after that, leave the pull request for review and schedule a follow-up with `schedule_follow_up` to try again later.
+2. Read the result, or call `get_pr_checks`. When a check fails, read its log tail. If your change caused it (a broken link, an invalid frontmatter field, a failing docs build, a style rule), fix it, `commit_and_push`, and wait again. Try at most three times. If the failure looks transient (a timeout, a network or registry error, a rate limit, a runner that died) and your change could not have caused it, call `rerun_failed_checks` with why, then wait again; if it fails the same way twice, it is not flaky: leave the pull request for review and say what you saw in a comment. Never merge around a failure. If it is unrelated to your change, leave it for review and say what you saw in a comment.
+3. On merge conflicts, run `pull_latest` on the pull request branch, resolve every conflict by keeping both sides' intent (the base branch's newer content wins where the two cannot both be right), check the result builds with `mint broken-links`, `commit_and_push`, and wait for checks again.
+4. Call `merge_pr` with a one or two sentence `reason` that says why it is safe without review, in terms of the trigger's rules. It is posted on the pull request.
+5. If `merge_pr` refuses, read `gate` and `reason`. Fix what is yours to fix (checks, conflicts) and retry; never try to work around a gate. Otherwise leave the pull request for review.
+
+### In a conversation (dashboard, email, Slack, Teams, pull request comments)
+
+You can never merge from a conversation, even when the person asks; that is a safety rule, not a missing feature. Explain it plainly:
+
+- **"Why did you merge this?"** Look up the pull request's trigger with `get_auto_merge_status` and `find_outputs_by_pr_link`, and say which trigger merged it, that auto-merge was on for it (and who or what turned it on, from its `reason`), and the reason posted on the pull request.
+- **"Can you merge this?"** Say you cannot merge from a conversation, and why. When the pull request came from a trigger with auto-merge on, a later trigger run may merge similar changes; otherwise a person merges it.
+- **"Turn on auto-merge for X" or "stop auto-merging".** Use `get_auto_merge_status` to find the trigger and show its risk and record. Turning off is always fine; do it with `update_auto_merge_preference`. Turning on needs "Auto merge" on for this Autopilot (when it is off, send a dashboard admin to the Autopilot page, "Pull requests", and have them set "Merging" to "Auto merge"); then confirm with the person, naming the risk and record, before you call `update_auto_merge_preference`. Offer to apply the same change to other triggers it makes sense for, for example every maintenance trigger.
+- **Lasting preferences** about what should or should not merge ("never auto-merge API reference changes") go to `update_memory` so the background agent writes them into the trigger skills.
+
+Never describe gates, tool names or internal ids to people; describe what Autopilot will and will not do.

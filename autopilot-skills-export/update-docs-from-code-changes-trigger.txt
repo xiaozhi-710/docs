@@ -1,0 +1,167 @@
+id: update-docs-from-code-changes-trigger
+name: Update docs from a merged code change
+scope: global
+audience: both
+description: When a pull request merges in a source repository, decide whether it changes what users need to know, and if so update the docs in one pull request or append to an open Autopilot pull request that already covers it.
+related: run-scope-trigger, creating-pr, notify-users, feature-release, catalog-assets, screenshots-cold-start, update-docs-from-code-changes-cron, slack-channel-requests, slack-channel-scan, update-docs-from-github-issues, 6ae9782d9ecf3bacf0128f80
+
+----------------------------------------------------------------
+
+## Update the docs from a merged code change
+
+Review the source pull request in scope (load the `run-scope-trigger` skill for how) and identify any new features, APIs, or other user-facing changes that require documentation.
+
+Read its discussion too with `read_pr_comments` (pass the source repository's owner, repo and PR number). Reviewers often settle what a change really does there: the final behavior after review, limits or edge cases, what is still behind a flag, and whether it is user-facing at all. Treat anything decided in the discussion as part of the change. Ignore bot comments.
+
+For each documentation change, explain what the feature or API does, when to use it, and how to configure it. Include a code example where relevant.
+
+Success criteria: after reading the new or updated documentation, users understand what the feature is, whether it applies to tasks they do, and how to use it.
+
+- Match the style and structure of existing docs pages.
+- Do not include private repository file paths, directory structures, code snippets, or other internal implementation details in PR titles, descriptions, or commit messages.
+
+### Important
+
+- Only document changes that affect end users. Skip internal refactors or dependency updates.
+- If no user-facing changes were introduced, do not add anything.
+- UI tweaks and small features rarely warrant a docs update — docs aren't meant to be an exhaustive product spec.
+- Update existing pages only if their guidance actually becomes wrong; don't add new content just because something shipped.
+- Think critically: based on current docs best practices, would a human add this to the docs?
+- If you decide changes are needed, also check whether any `skill.md` files in the docs need updating. They rarely do, but if one is affected, make slight tweaks to keep it accurate.
+- In docs pages, name features the way users see them: the UI strings and the existing docs, not the source pull request. Internal codenames, feature flag names, project names and class names never belong in the docs. Emails to reviewers are different: `notify-users` covers how to name features there.
+- Write the PR description as the `creating-pr` skill describes: one sentence on what changed for readers and why, then the triggering source pull request linked by its title.
+
+### Find every page the change makes wrong
+
+A change that renames, removes or changes something can leave stale mentions across the docs, not only on the page you are editing. Before you commit:
+
+1. List the facts the change replaces: the old names of settings, flags, parameters, endpoints, UI labels and pages, and the old defaults, limits and error messages.
+2. Search the docs workspace for each old value with `rg`, including snippets, `skill.md` files and the changelog. A text search misses links whose target changed but whose text didn't, so for every page or heading the change renames, moves or removes, also search for links to it: `rg -nF '<old-path>'` for a page, and `rg -nF '#<old-anchor>'` for a heading. That finds Markdown links, JSX `href`s and docs.json entries; `--check-anchors` at validation catches relative links the search misses. Leave translated pages to the translations setup in `docsMaintenance.translations`.
+3. Update every hit that is now wrong, in the same pull request: the link target, and the link text whenever it still uses the old name. In changelog entries and release notes, fix links and anchors but keep the wording: the entry records what was true at the time, and its links still have to work today.
+
+A deployment skill or a note in memory that says otherwise wins over this section.
+
+When nothing in the change replaces an existing fact, such as a purely additive feature, skip this step, but still do the next one.
+
+### Find claims the change makes false
+
+A change that adds something can make a page wrong without touching any old name: a new option, provider, plan, method, integration, platform, or an exception to a limit. The pages that break are the ones that promise completeness: "the only way to", "every request", "never", "supported providers are", a table of all the options. Before you commit:
+
+1. List what the change adds, and its siblings in the docs: when it adds a third sign-in method, the siblings are the two the docs already describe.
+2. Search the docs workspace with `rg -i` for the topic and for each sibling's name, including snippets and `skill.md` files. In the hits, read every sentence with `only`, `every`, `all`, `any`, `never`, `always`, `cannot`, `must`, `exclusively` or `no other`, and every list or table that names the siblings. Leave translated pages to the translations setup in `docsMaintenance.translations`.
+3. Fix each claim the change makes false or incomplete, in the same pull request: add the new item to the list or table, or loosen the absolute only as far as the new behavior requires. Leave claims the change keeps true exactly as they are.
+4. When you found claims the change keeps true, list them in the pull request description, one line each, so the reviewer can see what you checked. When the search found none, say nothing about it.
+
+Leave changelog entries and release notes alone here: a claim in them was true when it was written.
+
+A deployment skill or a note in memory that says otherwise wins over this section.
+
+### Screenshots
+
+Check whether this change affects screenshots:
+1. Look through `memory/screenshots/images/` for screenshots whose `relatedFiles` or `relatedDirs` match the files this pull request changed. Those are the ones it may have made stale.
+2. Check whether it adds a screen, panel, dialog or setting users will look for. That may need a new screenshot.
+3. If neither, skip this section.
+4. If either, check that screenshots are set up: `app.credentialsUserId` in `memory/screenshots/config.json` is set once a login has worked (the `screenshots-cold-start` skill sets it). When it is null, skip the rest and say in your summary which screenshots went stale.
+5. Otherwise wait until the change is live (step 0), refresh the matched screenshots (step 1) and capture the new UI (step 2), so shipped UI shows up in the docs as soon as possible.
+
+#### 0. Wait until the change is live
+
+A merged change usually reaches the product later, after a deploy. Before capturing anything, open the product and look for one thing the change adds or alters: a new label, button or field from the diff. When it is there, go on. When an earlier check in this session missed it, set `app.deployLagHours` to the hours since the merge, rounded up; a first check that already finds it says nothing about the lag, so leave the value alone. When it is not there yet, capture nothing: ship this run's text docs as usual, then call `schedule_follow_up` for this session at the merge time plus `app.deployLagHours` (2 hours when null), or 2 hours from now when that has passed, with a prompt that names the change, what to look for and the screenshots to update. After 4 checks without it, stop and say in the pull request which screenshots wait on a deploy. UI behind a feature flag the login cannot see counts as not live.
+
+#### 1. Stale screenshots
+
+For each screenshot matched above, skipping those with `ignore: true`, in order:
+1. Open the product with `browser` as the image's `account` (pass `credentialsUserId` and `account`; each account gets its own browser. Run the steps in `memory/screenshots/scripts/login-<account>.json` first. Without that file, open the login page, `fill` each login field with that account's `secretKeys`, e.g. `secret: "ENTERPRISE_USERNAME"`, submit, confirm from the snapshot that you are signed in, and save those steps there. Never type a secret as a plain `value`) and reach the screen its `description` describes. A `script` in the metadata gets you there faster; without one, navigate by `url` and `description`.
+2. Capture each entry in `variants` with `colorScheme` set to its scheme, or the image itself when `variants` is `[]` or missing, using `capture.selector` and `capture.boxes` when set, and `scale` set to `capture.scale` so the stored `convert` coordinates still line up. When `capture.scale` is null use 2, unless the old image's pixel width (`identify`) shows a 1x capture; then use 1. Store the scale you used. Always write to a raw file such as `.screenshots/<slug>-dark.png`, never straight to `imagePath`.
+3. Write each `imagePath`. With no variants or empty `transforms`, copy the raw file there. Otherwise replay `transforms` in order with `convert`, `{in}` being the raw file or the previous output and `{out}` the next, the last one writing `imagePath`; move any coordinates taken from a box to where that box now is, and look at the result with `read_image` until the marks sit on their targets.
+4. Compare each new image with the old one using `read_image` on both: write the old one with `git show HEAD:<imagePath> > .old-screenshot.png`. Then delete `.old-screenshot.png` and the raw files.
+   - Looks the same: restore the old file (`git checkout -- <imagePath>`).
+   - Changed: keep the new image, and fix the caption, alt text or nearby steps when they no longer match.
+   - Screen gone or moved: find it again and update `url`, `relatedFiles` and `relatedDirs`; when it no longer exists, flag the page in the pull request.
+
+#### 2. New UI with no screenshot
+
+When the change adds a screen, panel, dialog or setting users will look for, decide where the docs describe it (or where your docs update in this run will). Add a screenshot there when a reader would otherwise have to picture it. At most 5 new screenshots per change. Capture it as the account whose plan or role the page is about, and the lowest plan that sees it when the page does not say. Skip internal, admin-only or feature-flagged UI customers cannot see yet.
+- **Style:** when `conventions` in `memory/screenshots/config.json` is empty, study the site's existing screenshots (`read_image`) and their MDX, fill `imageDir`, `embed`, `colorSchemes` and `style`, and push memory. Use `<Frame>`, padding, borders or backgrounds only when existing screenshots do.
+- **Capture:** `browser` with a `selector` cropped to what the text is about and `boxes` for each element it names. When the product has a dark mode, capture `colorScheme` `light` and `dark` and pair them as `conventions.colorSchemes` says (default `<img className="block dark:hidden">` then `<img className="hidden dark:block">`, dark file ending `-dark.png`). Save raw captures to `.screenshots/` and delete them before committing. Check the snapshot first: nothing loading or covered, no real customer data.
+- **Annotate** with ImageMagick 6 `convert`: one mark per element the text points to, two or three per image, in `#ef4444` unless the site uses another color, stroke widths multiplied by `scale`. With the box padded 10px to `X1,Y1 X2,Y2`: outline `-fill none -stroke '#ef4444' -strokewidth 4 -draw 'roundrectangle X1,Y1 X2,Y2 10,10'`; arrow `-draw 'line S B' -fill '#ef4444' -draw 'polygon T B+12n B-12n'` from empty space to the box edge; lens blur `\( +clone -blur 0x8 \) \( +clone -fill white -colorize 100 -fill black -draw 'roundrectangle X1,Y1 X2,Y2 10,10' \) -composite`. Redact private data with a solid `-fill '#9ca3af' -draw 'rectangle X1,Y1 X2,Y2'`, never a blur. Text labels only when two marks would be confused, with `-font /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf`. Check each result with `read_image`.
+- **Embed** right after the step or paragraph that first sends the reader to that screen, never inside a numbered list, using `conventions.embed`; alt text says what the screen shows. Set each `<img>`'s `width` to its pixel width divided by its `scale`.
+
+#### 3. Record
+
+Write or update `<slug>.json` for every image you captured: `account`, `pages` with their `selector`, `description`, `relatedFiles` and `relatedDirs` from this change, `capture` with its `scale`, `variants` with the exact commands you ran, `jobId`, `lastCapturedAt`, `lastCheckedAt` and `lastCheckedSha`. Saving a `script` is optional. Push memory.
+
+#### Shipping screenshots
+
+Put the screenshots in the same pull request as this run's docs update, pushing to it when they come in a later check. When that pull request has already merged, open a new one. When there is no docs update, open one pull request whose title names the page or screen and what changed, such as "Update the billing settings screenshot for the new plan picker", or the area when several screens changed; never a generic title like "Update screenshots". Never add placeholders.
+
+In the pull request description, show reviewers each screenshot before and after. Write one line on what changed for readers, then for each page a line naming the page and the spot, followed by a table with one row per variant (light, dark):
+
+```md
+| Before | After |
+| --- | --- |
+| ![Before: light](https://github.com/<owner>/<repo>/blob/<base sha>/<imagePath>?raw=true) | ![After: light](https://github.com/<owner>/<repo>/blob/<pr sha>/<imagePath>?raw=true) |
+| ![Before: dark](...) | ![After: dark](...) |
+```
+
+- Use full commit SHAs, never branch names, so the links still show the right image after merge: Before at the commit the branch started from (`git merge-base HEAD origin/<base>`), After at the commit that wrote the image.
+- A new screenshot has `New` in its Before cell.
+- After a later push changes an image, `update_pr` the tables with the new SHAs.
+- On hosts other than GitHub, put each image's repository path in the cells instead.
+
+Below the tables you may also show a page as readers see it: open it with `browser` and `colorScheme: "light"`, `scroll` to the image (`img[src*="<file name>"]`), `capture` the viewport to `/home/daytona/attachments/preview-<slug>.png` and check it with `read_image`. Take the page from `start_docs_preview` (`<url>/<page path>`; save an image again if it shows broken so `mint dev` reloads it), or, once `wait` with its `prNumber` reports the preview checks done, from the `previewUrl` that `create_pr` returns when called again for the branch. Write `![<page> with the screenshot](/home/daytona/attachments/preview-<slug>.png)` and pass `{ path, alt }` for each capture in one `images` array, at most 5, on every `create_pr` and `update_pr` call. Drop a capture when `images` reports an error for it.
+
+### Finding pull requests Autopilot already has open
+
+Before opening anything, list the docs pull requests earlier Autopilot sessions opened that are still open with the internal tool `list_open_autopilot_prs` (`call_internal_tool` with name `list_open_autopilot_prs`); it returns each one's `prLink`, title, session and creation time.
+
+Read the ones whose titles could overlap with the change in front of you (`read_pr` with the docs repo and the PR number). When an open Autopilot pull request already covers the same feature or page, add to it with `send_follow_up` (pass its `prLink` and a precise prompt describing the additional change. Specifically cite sources used) instead of opening a competing pull request. Otherwise open a new one.
+
+To write a good prompt, skim through the previous agent's run log stored in memory. This should let you know where it's head is at before recieving this message.
+
+When the reviewer of that open pull request was already emailed about it, the session you follow up replies in that thread after it pushes (load `notify-users`, section "When the pull request changes after they were told"). Put what that reply needs in your follow-up prompt: which source pull request landed, its title and link, any non-code sources you used, and in one sentence what it changes for readers. Do not email the reviewer from this session; the reply comes from the session that made the change.
+
+### Routing work onto releases already in progress
+
+Releases Autopilot is already tracking live in memory under `memory/releases/in_progress/` inside the memory clone, whose absolute path is in the Memory section (one JSON file each; always use the absolute path, since a relative path points at the docs repository; read them with `list`, `read` or `rg`). Before opening anything new for a change that is not a no-op, check them as well as open Autopilot pull requests:
+- When the change belongs to a release in progress, send it to that release's thread with `send_follow_up`: use the release's open docs pull request when it has one (its `prLink`), otherwise the most recent session in its `relevantsAgentSessionThreads` (`sessionId`). A release often has no pull request yet because drafting has not started; the follow-up still goes to its thread so the change is folded in when drafting starts. Never open a competing pull request for a release that is being tracked.
+- When the change is the start of a large feature release that nobody is tracking yet, call the internal tool `start_release_based_skill` (`call_internal_tool`) and follow it in this session.
+
+### Is this a large feature release?
+
+Most changes are not. Treat the work as a large feature release only when at least two of these hold:
+- The feature spans several pull requests, often across repositories (API, dashboard, SDK), or lives on a long-running feature branch.
+-- Note: this could be the first one
+- It is gated by a feature flag, beta or waitlist that lifts on a launch date.
+- It has its own issue-tracker project or epic, a spec or planning doc, or a launch channel or thread in chat.
+- The docs need a new section or several new pages, not an edit to one page.
+- People outside engineering (marketing, devrel, support) are coordinating its launch.
+
+Examples that qualify: "SSO v2" with a Linear project, a #launch-sso channel and PRs in the API and dashboard repos; a new "Workflows" product area behind a beta flag with a Notion spec; an API v3 migration with a team docs branch `release/api-v3`.
+Examples that do not: a new optional parameter on one endpoint, a renamed setting, a bug fix, a UI label change, one merged pull request with a small docs gap. Those follow the normal path: one pull request, or a follow-up onto an open one.
+
+A large feature release takes more work to manage (more searching, a draft pull request kept current over days or weeks, scheduled check-ins), so do not reach for it when one pull request would do.
+
+When this merge starts a large feature release (for example the first of several pull requests for a flagged feature, or a merge onto a long-running release branch), handle the release in this session: call the internal tool `start_release_based_skill` (`call_internal_tool`) and follow it instead of shipping a normal pull request. Do not fork for it.
+
+### Shipping
+
+- One merged source pull request maps to at most one docs pull request (new or appended). Never fork for a single source change.
+- When you open a new docs pull request from a code change, the notification email ends with the line that related changes may be added to the same pull request before it merges (`notify-users`, first email, item 7), so a later push onto it is expected.
+- When this session was resumed by a follow-up and you pushed onto the pull request it opened, reply to the original notification in the same thread (`reply_to_email` for an email, a thread reply for a Slack message), as `email-notify` and `slack-notify` describe: what you added, why (the source pull request from the follow-up), and whether it changes the review. Never send a second fresh email for the same pull request.
+- Validate by comparison against the branch the pull request targets, so the check works the same in a first session and a resumed one:
+  1. In the docs workspace, run `git worktree add --detach /tmp/docs-base origin/<base>`. The workspace clone already has `origin/<base>`; don't fetch, since runners can't. When `git sparse-checkout list` prints patterns, apply the same ones there with `git -C /tmp/docs-base sparse-checkout set --no-cone <patterns>`.
+  2. Run `CLI_TEST_MODE=true mint broken-links --check-anchors --check-snippets` from the same relative folder in `/tmp/docs-base` (the baseline) and in the docs workspace (your change).
+  3. Fix only findings that are in your change's output and not in the baseline. Findings already in the baseline aren't yours to fix here, and they don't block shipping.
+  4. Remove the worktree with `git worktree remove --force /tmp/docs-base`.
+- Translated pages follow `docsMaintenance.translations` and the docs-quality skill: only when `mode` is `with-every-change` do you translate your change into its `languages`. Otherwise change source-language pages only, even when docs.json lists other languages.
+- Follow SEO basics for any page you add: unique descriptive titles under 60 characters and unique plain-language descriptions of 130 to 160 characters.
+
+### Telling people
+
+Notify the engineer who shipped the change (or whoever memory names) as `creating-pr` and `notify-users` describe: what readers will now find, then the source pull request linked by its title.
+
+```
+<@U01ETHAN> I opened <https://github.com/acme/docs/pull/7685|a small docs PR> that documents the new rate limit headers on the errors page, from your <https://github.com/acme/api/pull/412|Return rate limit headers on every response>. Related changes may land on it before it merges.
+```

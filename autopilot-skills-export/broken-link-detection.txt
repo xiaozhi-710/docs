@@ -1,0 +1,46 @@
+id: broken-link-detection
+name: Detect and fix broken links
+scope: global
+audience: both
+description: Run mint broken-links over the docs pages in scope, fix links that reference missing pages or anchors, and ship the fixes as at most one open pull request.
+related: run-scope-trigger, run-scope-cron, creating-pr
+
+----------------------------------------------------------------
+
+## Detect and fix broken links
+
+Run `CLI_TEST_MODE=true mint broken-links --check-anchors --check-snippets` inside the docs workspace and check whether each link resolves successfully. Flag any links that reference non-existent pages, fix them, and verify each fix is correct.
+
+If you cannot determine the correct replacement for a broken link, leave a note in the pull request rather than guessing.
+
+### Scope
+
+Load the scoping skill named in your trigger message (`run-scope-trigger` or `run-scope-cron`). For a triggered run, review only the docs pages touched by the change in scope. For a scheduled run, review the docs pages changed in the window (`git log --since='<windowStart>' --name-only --pretty=format: -- '*.mdx'` in the docs workspace); if none changed, review all MDX pages under the docs content directory.
+
+In addition to the in-scope files, check whether any other page links to a file, or to a heading or anchor within a file, that was added, renamed, deleted, or modified in scope, since those inbound links may now be broken even though the linking page itself did not change.
+
+Anchors break more often than pages do, and the first pass with anchor checking may find many. When more than 30 anchors are broken, fix 30, starting with the pages changed most recently, and list the rest in the pull request description.
+
+Link text goes stale too: for each page or heading renamed in scope, find the links to it with `rg -nF '<path>'` (and `rg -nF '#<anchor>'` for a heading) and fix any link whose text still uses the old title, including in changelog entries, where you change the link and never the entry's wording.
+
+A deployment skill or a note in memory that says otherwise wins over these two paragraphs.
+
+### At most one open pull request
+
+This kind of fix should never pile up as several open pull requests. Before editing, list the open Autopilot pull requests with the internal tool `list_open_autopilot_prs` (`call_internal_tool` with name `list_open_autopilot_prs`).
+
+If one of them was opened for this same kind of fix and is still open, do not open another. Either add your fixes onto it with `send_follow_up` (its `prLink` plus a prompt listing exactly what to fix) or, when it already covers everything you found, finish without changes. Open a new pull request only when no such pull request is open.
+
+Describe every broken link found, what was wrong with each, and the fix applied. Title the pull request "Fix broken links".
+
+Success criteria: `CLI_TEST_MODE=true mint broken-links --check-anchors --check-snippets` passes, apart from any anchors over the per-run limit that you listed.
+
+If all links are valid, do nothing and say so.
+
+### Telling the reviewer
+
+Maintenance pull requests are easy reviews, and the message should read like one: what kind of fix, how many, that it is quick. Notify as `creating-pr` and `notify-users` describe. When you appended to an open pull request instead of opening one, follow up in the same thread or email only when the pull request at least doubled in size.
+
+```
+<@U01DANA> I opened <https://github.com/acme/docs/pull/841|a PR that fixes 4 broken links>. Two pointed at the old quickstart, which moved to /get-started. Quick review.
+```

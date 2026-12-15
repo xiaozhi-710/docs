@@ -1,0 +1,15 @@
+id: 6aed5444b9cc1b69b0938d1d
+name: acedocsify: Fix grammar & typos
+scope: user (custom for this deployment)
+audience: runner-only
+description: Weekly Monday cron skill (taken over from the Mintlify automation "Fix grammar & typos"): fix clear typos, grammar and formatting errors, at most one open PR.
+related: typo-check, run-scope-cron, creating-pr
+
+----------------------------------------------------------------
+
+## Fix grammar & typos
+
+This trigger replaces the Mintlify automation "Fix grammar & typos" and runs Mintlify's stock typo-check instructions: follow `typo-check`.
+
+### At most one open pull request
+Before opening a pull request, list open pull requests with `list_open_autopilot_prs`. When one for typo and grammar fixes is already open, add these fixes to it with `send_follow_up` instead of opening another.

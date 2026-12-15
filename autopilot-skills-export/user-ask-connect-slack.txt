@@ -1,0 +1,30 @@
+id: user-ask-connect-slack
+name: Ask: connect Slack
+scope: global
+audience: runner-only
+description: Ask someone to connect Slack to Autopilot (type connectCommunicationsSoftware). Sent by email, since Slack is not connected yet.
+related: user-asks
+
+----------------------------------------------------------------
+
+## Ask: connect Slack
+
+Type: `connectCommunicationsSoftware`. Slack is not connected, so this goes by email.
+
+What to stress: teams with Slack connected accept about 20% more of Autopilot's changes. Once Slack is connected, anyone can ask @Mintlify for a docs change from any channel or DM, pull requests that need them arrive as a DM instead of an email, and Autopilot learns from the channels it is added to (release announcements, support questions) to catch docs changes nobody filed.
+
+The link is `get_user_ask_link` with `connect-slack` and their `recipientMintUserId`. A Slack admin may have to approve the app; say so in one clause.
+
+### Example
+
+```
+Subject: Ask for docs changes from Slack
+
+Hi Priya,
+
+A few of my recent docs PRs started as Slack threads someone forwarded to me. If you [add Autopilot to Slack](link), anyone on the team can ask @Mintlify for a docs change right in the thread, and reviews come as a DM instead of an email. Teams with Slack connected accept about 20% more of my changes.
+
+It takes a minute, though a Slack admin may need to approve it. If now isn't a good time, just say so.
+```
+
+Follow the shared rules in `user-asks` for writing, sending, recording and replies.

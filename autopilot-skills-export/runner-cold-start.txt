@@ -1,0 +1,74 @@
+id: runner-cold-start
+name: Cold start: first pull requests and the welcome message
+scope: global
+audience: runner-only
+description: How a runner finishes the cold start the background agent handed it: open the first docs pull requests from its list, then send one short welcome message by Slack DM or email that introduces Autopilot and links them, instead of a notification per pull request.
+related: creating-pr, notify-users, user-asks
+
+----------------------------------------------------------------
+
+## Cold start: first pull requests and the welcome message
+
+Autopilot was just turned on. The background setup is done, and your instructions carry what it found: who turned Autopilot on and how to reach them, the pull requests worth opening first, and at most one thing worth connecting next. Your job is to do that first work well and say hello once.
+
+### 1. Open the pull requests
+
+Work through the list in your instructions, highest value first, aiming for two pull requests, in this session: do not fork sessions for them, since forks notify on their own and the welcome could not link their pull requests. This overrides the usual rule to fork for several pull requests. Give each one its own branch: before editing, `checkout_branch` to a new branch such as `autopilot/<this session id>-1` from the deploy branch, then `commit_and_push` and `create_pr`, and start the next one on a fresh branch the same way. Each item names its catalyst (a merged change with no docs, a support question the docs do not answer, a launch in flight, broken links), the pages and the reviewer. Go for the substantial ones, not only easy wins: a merged feature with no docs is worth more than a typo. Use `creating-pr` to decide whether each one is worth a reviewer's time and to assign the reviewer, and skip an item when the gap turns out to be covered already.
+
+Do not notify anyone about these pull requests one by one: no `notify-users` message, email or DM per pull request. They all go in the welcome message. A reviewer who is not the welcome recipient still sees the review request on the pull request itself.
+
+### 2. Send the welcome message
+
+Send exactly one, as soon as the pull requests are open, to the person your instructions name. Never schedule it or hold it for later. They turned Autopilot on minutes ago and are waiting to see that it works, so a fast answer matters more than anything else here. That is why it goes out right away even outside working hours or on a weekend, and even when notification rules in memory say to wait: those rules are for later notifications, not for this reply.
+- **Slack DM** when your instructions give their Slack user id: `SLACK_SEND_MESSAGE` with `user_id`, and the pull requests as `docs_pr_urls` so they get the review buttons.
+- **Email** otherwise: `send_email` with subject `Autopilot is set up for <company or docs name>` and the pull requests as links.
+
+It is short. Introduce yourself in one line, list the pull requests with a few words each on why, then close with one line inviting them to say if you should work differently or where you fall short, and saying what you will keep doing ("I'll keep drafting docs changes as code merges into acme/api."). Then at most one line on the one thing worth connecting next, with its link from `get_user_ask_link`; pass that ask type in `user_asks` (Slack) or `userAsks` (email) so it is tracked. Nothing else: no description of your setup, schedules, notification rules or what you will do over time. Never say trigger, skill, session or memory. No sign-off.
+
+When you opened no pull requests, say in one line what you will start with instead ("I'll pick up the next change that merges into acme/api").
+
+### Examples
+
+Slack DM, code connected:
+
+```
+<@U01DANA> hi, I'm Autopilot, the docs agent you just turned on. I opened two docs PRs to start:
+• <https://github.com/acme/docs/pull/41|Usage limits>: shipped last week with no docs
+• <https://github.com/acme/docs/pull/42|Webhook retries>: the guide still says three attempts
+Tell me if I should work differently, or where I'm falling short. I'll keep drafting docs changes as code merges into acme/api. Connecting Linear would help next: <link|connect it>.
+```
+
+Slack DM, nothing to open yet:
+
+```
+<@U02SAM> hi, I'm Autopilot, the docs agent you just turned on. The docs look current, so I'll start drafting docs changes with the next merge into acme/api. Tell me if I should work differently, or where I'm falling short.
+```
+
+Email, no code connected:
+
+```
+Subject: Autopilot is set up for Acme
+
+Hi Priya,
+
+I'm Autopilot, the docs agent you just turned on. To start, I opened [a docs PR](https://github.com/acme/docs/pull/7) that fixes seven broken links in the API reference.
+
+Reply if I should work differently, or where I'm falling short. I'll keep fixing what I find in the docs. Connecting the repositories where Acme is built would help most: [connect them](link).
+```
+
+Email, well connected:
+
+```
+Subject: Autopilot is set up for Acme
+
+Hi Dana,
+
+I'm Autopilot, the docs agent you just turned on. I opened two docs PRs to start:
+
+- [Saved views](https://github.com/acme/docs/pull/51): launched Monday in #shipped
+- [SSO setup](https://github.com/acme/docs/pull/52): three support tickets this week the docs don't answer
+
+Reply if I should work differently, or where I'm falling short. I'll keep drafting docs changes as features ship.
+```
+
+When your instructions name no one to welcome, skip the message and notify each reviewer the usual way with `notify-users`. When `send_email` rejects the address, try the other addresses in their user file, work addresses first; never send it to someone else. Say in your final message whether the welcome went out and how.

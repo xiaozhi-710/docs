@@ -1,0 +1,20 @@
+id: 6aed5444b9cc1b69b0938d1b
+name: acedocsify: Draft changelog
+scope: user (custom for this deployment)
+audience: runner-only
+description: Weekly Friday cron: acedocsify's rules for the weekly changelog entry, on top of the global changelog skill.
+related: changelog, run-scope-cron, creating-pr
+
+----------------------------------------------------------------
+
+## acedocsify changelog rules
+
+Follow the global `changelog` skill; these are this team's differences only.
+
+- Autopilot owns this changelog: entries came from the retired Mintlify "Draft changelog" automation and nobody writes them by hand or in feature PRs. Do not stand down for that reason.
+- File: `changelog/overview.mdx`, one `<Update label="<Month D, YYYY>">` block per week, newest first. Copy the existing entries' format.
+- Weeks with nothing user-facing: the old repo merged short "No product releases shipped this week" notes, optionally naming docs updates. Write that note rather than nothing.
+- PR title: `Draft changelog: week of <Month D, YYYY>`.
+- Only announce a change once the docs page you link already describes it on `main`; leave out changes whose docs PR is still open and announce them in the week it merges (docs #4 was closed after announcing undocumented changes).
+- Source of product changes: `xiaozhi-710/mint-test` (the 商品列表 API, `autopilot-test/products.mdx`). chloehxxx repos are unrelated; skip them.
+- If last week's changelog PR is still open and unreviewed, extend it with the new week's items via `send_follow_up` instead of opening a second one.

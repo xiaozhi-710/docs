@@ -1,0 +1,44 @@
+id: typo-check
+name: Fix typos, grammar and broken formatting
+scope: global
+audience: both
+description: Scan the docs pages in scope for spelling errors, grammatical mistakes and broken markdown, fix only clear errors, and ship them as at most one open pull request.
+related: run-scope-trigger, run-scope-cron, creating-pr
+
+----------------------------------------------------------------
+
+## Fix typos, grammar and broken formatting
+
+Scan the documentation files in scope for spelling errors, grammatical mistakes, and broken formatting. Check for:
+
+- Misspelled words (ignoring code terms, product names, and technical vocabulary)
+- Broken markdown syntax (unclosed bold/italic markers, malformed links, broken tables)
+- Duplicate words (e.g., "the the")
+- Incorrect punctuation (missing periods, double spaces, mismatched quotes)
+- Broken frontmatter (unclosed YAML strings, invalid fields)
+
+Do not change technical terms, product names, API names, or code samples; these are not typos. Do not rephrase or rewrite sentences. Only fix clear errors.
+
+### Scope
+
+Load the scoping skill named in your trigger message (`run-scope-trigger` or `run-scope-cron`). For a triggered run, review only the docs pages touched by the change in scope. For a scheduled run, review the docs pages changed in the window (`git log --since='<windowStart>' --name-only --pretty=format: -- '*.mdx'` in the docs workspace); if none changed, review all MDX pages under the docs content directory.
+
+### At most one open pull request
+
+This kind of fix should never pile up as several open pull requests. Before editing, list the open Autopilot pull requests with the internal tool `list_open_autopilot_prs` (`call_internal_tool` with name `list_open_autopilot_prs`).
+
+If one of them was opened for this same kind of fix and is still open, do not open another. Either add your fixes onto it with `send_follow_up` (its `prLink` plus a prompt listing exactly what to fix) or, when it already covers everything you found, finish without changes. Open a new pull request only when no such pull request is open.
+
+Group related fixes together in one pull request with a one-sentence description of what kind of errors it fixes. Title the pull request "Fix typos and grammar".
+
+Success criteria: all pages in scope are free of spelling errors, grammatical mistakes, and formatting issues.
+
+If no issues are found, do nothing and say so.
+
+### Telling the reviewer
+
+Maintenance pull requests are easy reviews, and the message should read like one: what kind of fix, how many, that it is quick. Notify as `creating-pr` and `notify-users` describe. When you appended to an open pull request instead of opening one, follow up in the same thread or email only when the pull request at least doubled in size.
+
+```
+<@U01DANA> I opened <https://github.com/acme/docs/pull/840|a typo PR> with 12 small spelling and formatting fixes across 5 pages. No wording changes, so it should be a one-minute review.
+```
